@@ -88,6 +88,17 @@ axiosInstance.interceptors.response.use(
         return axiosInstance(originalRequest);
       } catch (refreshError) {
         processQueue(refreshError, null);
+        // Clean up any active push subscription before clearing token on forced session expiry
+        try {
+          if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window) {
+            const reg = await navigator.serviceWorker.getRegistration('/');
+            const sub = reg ? await reg.pushManager.getSubscription() : null;
+            if (sub?.endpoint) {
+              await axios.post(`${API_URL}/push/unsubscribe`, { endpoint: sub.endpoint }).catch(() => {});
+              await sub.unsubscribe().catch(() => {});
+            }
+          }
+        } catch (_) {}
         localStorage.removeItem('accessToken');
         // Only redirect to login if user was attempting a protected operation
         if (

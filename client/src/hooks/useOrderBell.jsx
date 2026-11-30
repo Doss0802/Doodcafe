@@ -2,11 +2,10 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import toast from 'react-hot-toast';
 import SoundBanner from '../components/SoundBanner';
 import {
-  BELL_SOUND_URL,
   isNotificationStatus,
   getOrderCompletedToastMessage,
 } from '../config/notificationConfig';
-import { shouldNotifyEvent } from '../utils/soundNotification';
+import { playBellSound, unlockAudio, shouldNotifyEvent } from '../utils/soundNotification';
 
 // ── LocalStorage Idempotency Helpers ─────────────────────────────────────────
 const STORAGE_KEY = 'doodcafe_notified_orders';
@@ -61,34 +60,14 @@ const getOrderKey = (order) => {
  */
 export function useOrderBell(ordersInput) {
   const [soundBlocked, setSoundBlocked] = useState(true);
-  const isUnlockedRef = useRef(false);
   const initialCompletedIdsRef = useRef(new Set());
   const initialSeenRef = useRef(false);
-  const timersRef = useRef([]);
 
   // Unlock audio via user gesture
   const enableSound = useCallback(() => {
-    if (!BELL_SOUND_URL) {
-      setSoundBlocked(false);
-      return;
-    }
-    try {
-      const audio = new Audio(BELL_SOUND_URL);
-      audio.volume = 0;
-      const playPromise = audio.play();
-      if (playPromise !== undefined) {
-        playPromise
-          .then(() => {
-            audio.pause();
-            audio.currentTime = 0;
-            isUnlockedRef.current = true;
-            setSoundBlocked(false);
-          })
-          .catch(() => {
-            // Browser still requires direct gesture
-          });
-      }
-    } catch (_) {}
+    unlockAudio().then((ok) => {
+      if (ok) setSoundBlocked(false);
+    });
   }, []);
 
   // Listen for the first user tap/click anywhere on the page to unlock audio silently
@@ -109,75 +88,36 @@ export function useOrderBell(ordersInput) {
     };
   }, [enableSound]);
 
-  // Cleanup all scheduled secondary bell timers on unmount
-  useEffect(() => {
-    return () => {
-      timersRef.current.forEach((t) => clearTimeout(t));
-      timersRef.current = [];
-    };
-  }, []);
+  // Dispatch full notification sequence: single bell + vibration + toast
+  const triggerOrderNotification = useCallback(async (order) => {
+    if (!order) return;
 
-  // Play bell sound 2 times (~1 second apart, volume 1.0)
-  const playBellSoundTwice = useCallback(async () => {
-    if (!BELL_SOUND_URL) return;
+    const orderId = order.id || order._id || order.orderNumber;
+    // Immediately record in localStorage so reload/reconnect never replays it
+    recordOrderNotified(order);
 
-    try {
-      const audio1 = new Audio(BELL_SOUND_URL);
-      audio1.volume = 1.0;
-      await audio1.play();
-      isUnlockedRef.current = true;
-      setSoundBlocked(false);
-    } catch (_) {
-      // Browser blocked autoplay
-      setSoundBlocked(true);
+    if (!shouldNotifyEvent(orderId, 'completed')) {
+      return;
     }
 
-    // Play second time ~1 second apart so it is noticed
-    const secondTimer = setTimeout(() => {
-      try {
-        const audio2 = new Audio(BELL_SOUND_URL);
-        audio2.volume = 1.0;
-        audio2.play().catch(() => {});
-      } catch (_) {}
-    }, 1000);
+    // Play bell sound once
+    const played = await playBellSound(1);
+    setSoundBlocked(!played);
 
-    timersRef.current.push(secondTimer);
-  }, []);
-
-  // Dispatch full notification sequence: bell x2 + vibration + toast
-  const triggerOrderNotification = useCallback(
-    async (order) => {
-      if (!order) return;
-
-      const orderId = order.id || order._id || order.orderNumber;
-      if (!shouldNotifyEvent(orderId, 'order_completed')) {
-        return;
+    // Vibrate on supported mobile phones
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        navigator.vibrate([200, 100, 200]);
       }
+    } catch (_) {}
 
-      // 1. Immediately record in localStorage so reload/reconnect never replays it
-      recordOrderNotified(order);
-
-      // 2. Play sound twice
-      try {
-        await playBellSoundTwice();
-      } catch (_) {}
-
-      // 3. Vibrate on supported mobile phones
-      try {
-        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-          navigator.vibrate([200, 100, 200]);
-        }
-      } catch (_) {}
-
-      // 4. In-page Toast with order number and per-type message
-      const toastMsg = getOrderCompletedToastMessage(order);
-      toast.success(toastMsg, {
-        duration: 6000,
-        icon: '🔔',
-      });
-    },
-    [playBellSoundTwice]
-  );
+    // In-page Toast with order number and per-type message
+    const toastMsg = getOrderCompletedToastMessage(order);
+    toast.success(toastMsg, {
+      duration: 6000,
+      icon: '🔔',
+    });
+  }, []);
 
   // Monitor order(s) for status transition to completed
   useEffect(() => {

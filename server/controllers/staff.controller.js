@@ -291,6 +291,7 @@ const markOrderHandedOver = async (req, res, next) => {
       });
     }
 
+    const previousStatus = order.status;
     const now = new Date();
     order.status = 'handed_over';
     order.handedOverAt = now;
@@ -317,7 +318,7 @@ const markOrderHandedOver = async (req, res, next) => {
     }
 
     try {
-      notifyCustomerOrderCompleted(orderData, 'ready');
+      notifyCustomerOrderCompleted(orderData, previousStatus);
     } catch (_) {}
 
     return ApiResponse.success(res, {

@@ -28,6 +28,69 @@ const isStandalone = () => {
 };
 
 /**
+ * Silently unsubscribe browser push subscription & delete server record before clearing auth token.
+ * Never throws so logout always completes.
+ */
+export async function unsubscribePushSilently() {
+  try {
+    if (
+      typeof window === 'undefined' ||
+      !('serviceWorker' in navigator) ||
+      !('PushManager' in window)
+    ) {
+      return;
+    }
+
+    const reg = await navigator.serviceWorker.getRegistration('/');
+    if (!reg) return;
+
+    const sub = await reg.pushManager.getSubscription();
+    if (!sub) return;
+
+    const endpoint = sub.endpoint;
+    if (endpoint) {
+      await axiosInstance.post('/push/unsubscribe', { endpoint }).catch(() => {});
+    }
+    await sub.unsubscribe().catch(() => {});
+  } catch (_) {
+    // Ignore errors; logout must never fail
+  }
+}
+
+/**
+ * Silently rebind an existing push subscription to the current logged-in user/role.
+ * Only runs when Notification.permission === 'granted' and a subscription already exists.
+ * Never requests notification permission outside a user tap.
+ */
+export async function rebindPushSubscriptionSilently(role = 'customer') {
+  try {
+    if (
+      typeof window === 'undefined' ||
+      !('serviceWorker' in navigator) ||
+      !('PushManager' in window) ||
+      !('Notification' in window) ||
+      Notification.permission !== 'granted'
+    ) {
+      return;
+    }
+
+    const reg = await navigator.serviceWorker.getRegistration('/');
+    if (!reg) return;
+
+    const sub = await reg.pushManager.getSubscription();
+    if (!sub) return;
+
+    await axiosInstance.post('/push/subscribe', {
+      subscription: sub.toJSON(),
+      role: role || 'customer',
+      orderId: null,
+    });
+  } catch (_) {
+    // Non-fatal silent rebind
+  }
+}
+
+/**
  * Custom hook to manage Web Push subscription state & permission flow.
  */
 export function usePushSubscription(options = {}) {
@@ -36,6 +99,7 @@ export function usePushSubscription(options = {}) {
     return typeof Notification !== 'undefined' ? Notification.permission : 'default';
   });
   const [isSubscribed, setIsSubscribed] = useState(false);
+  const [isPushAvailable, setIsPushAvailable] = useState(true);
   const [loading, setLoading] = useState(false);
   const [iosPrompt, setIosPrompt] = useState(false);
 
@@ -47,11 +111,27 @@ export function usePushSubscription(options = {}) {
 
   const isIosNonStandalone = isIOS() && !isStandalone();
 
-  // Check current subscription status on mount
+  // Check current subscription status and server VAPID key availability on mount
   useEffect(() => {
-    if (!isSupported) return;
-
     let mounted = true;
+
+    axiosInstance
+      .get('/push/public-key')
+      .then((res) => {
+        if (mounted) {
+          setIsPushAvailable(Boolean(res?.data?.data?.publicKey));
+        }
+      })
+      .catch(() => {
+        // Keep current availability on transient network errors
+      });
+
+    if (!isSupported) {
+      return () => {
+        mounted = false;
+      };
+    }
+
     navigator.serviceWorker.ready
       .then((reg) => reg.pushManager.getSubscription())
       .then((sub) => {
@@ -115,10 +195,11 @@ export function usePushSubscription(options = {}) {
         const publicKey = res.data?.data?.publicKey;
 
         if (!publicKey) {
-          toast.error('Push notification key not available on server.');
+          setIsPushAvailable(false);
           setLoading(false);
           return false;
         }
+        setIsPushAvailable(true);
 
         const convertedKey = urlBase64ToUint8Array(publicKey);
         const sub = await reg.pushManager.subscribe({
@@ -178,6 +259,7 @@ export function usePushSubscription(options = {}) {
   return {
     isSupported,
     isIosNonStandalone,
+    isPushAvailable,
     iosPrompt,
     permission,
     isSubscribed,

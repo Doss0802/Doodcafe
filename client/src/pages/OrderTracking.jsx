@@ -30,6 +30,7 @@ export default function OrderTracking() {
   const { SoundBanner } = useOrderBell(order);
   const {
     isIosNonStandalone,
+    isPushAvailable,
     isSubscribed,
     loading: pushLoading,
     subscribe: subscribePush,
@@ -166,7 +167,11 @@ export default function OrderTracking() {
                 </div>
               </div>
 
-              {!isSubscribed ? (
+              {!isPushAvailable ? (
+                <span className="text-xs font-semibold text-stone-500 bg-stone-100 border border-stone-200 px-3 py-1.5 rounded-xl shrink-0">
+                  Push alerts unavailable on server
+                </span>
+              ) : !isSubscribed ? (
                 <button
                   type="button"
                   onClick={() => subscribePush('customer', order.id)}

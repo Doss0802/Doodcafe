@@ -68,20 +68,30 @@ export const playBellSound = async (times = 1) => {
         } catch (_) {}
       }, 900);
     }
-  } catch (err) {
+    return true;
+  } catch (_) {
     // Browser may have blocked autoplay without user gesture
+    return false;
   }
 };
 
 // ── Deduplication Cache ────────────────────────────────────────────────────
-// Prevents playing sound or showing duplicate toasts when both WebSocket
+// Prevents playing sound or showing duplicate toasts when WebSocket, polling,
 // and Service Worker Web Push events fire for the exact same order event.
 const recentEventKeys = new Map();
 const DEDUPE_TTL_MS = 60000; // 60 seconds
 
+export const normalizeOrderEventKind = (kind = 'alert') => {
+  const k = String(kind || 'alert').trim().toLowerCase();
+  if (k === 'completed' || k === 'order_completed' || k === 'ready') return 'completed';
+  if (k === 'new' || k === 'new-order' || k === 'new_order') return 'new';
+  return k || 'alert';
+};
+
 export const shouldNotifyEvent = (orderId, kind = 'alert') => {
   if (!orderId) return true;
-  const key = `${orderId}_${kind}`;
+  const normalizedKind = normalizeOrderEventKind(kind);
+  const key = `${orderId}_${normalizedKind}`;
   const now = Date.now();
 
   if (recentEventKeys.has(key)) {

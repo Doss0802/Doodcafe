@@ -1,6 +1,10 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import axiosInstance from '../api/axiosInstance';
+import {
+  unsubscribePushSilently,
+  rebindPushSubscriptionSilently,
+} from '../hooks/usePushSubscription';
 
 const useAuthStore = create(
   persist(
@@ -20,6 +24,7 @@ const useAuthStore = create(
           const user = payload.user;
           localStorage.setItem('accessToken', token);
           set({ user, accessToken: token, isAuthenticated: true, isLoading: false });
+          rebindPushSubscriptionSilently(user?.role);
           return data;
         } finally {
           set((s) => s.isLoading ? { isLoading: false } : {});
@@ -36,6 +41,7 @@ const useAuthStore = create(
           const user = payload.user;
           localStorage.setItem('accessToken', token);
           set({ user, accessToken: token, isAuthenticated: true, isLoading: false });
+          rebindPushSubscriptionSilently(user?.role);
           return data;
         } finally {
           set((s) => s.isLoading ? { isLoading: false } : {});
@@ -44,6 +50,7 @@ const useAuthStore = create(
 
       logout: async () => {
         try {
+          await unsubscribePushSilently();
           await axiosInstance.post('/auth/logout');
         } finally {
           localStorage.removeItem('accessToken');
@@ -57,6 +64,7 @@ const useAuthStore = create(
           const { data } = await axiosInstance.get('/auth/me');
           const u = data.data?.user ?? data.user;
           if (u) {
+            const resolvedRole = u.role ?? get().user?.role ?? 'customer';
             set((state) => ({
               user: {
                 id: u._id ?? u.id,
@@ -67,11 +75,13 @@ const useAuthStore = create(
               },
               isAuthenticated: true,
             }));
+            rebindPushSubscriptionSilently(resolvedRole);
           }
         } catch (err) {
           // Only invalidate session on explicit 401 — ignore transient errors
           // so a network blip doesn't silently log the user out.
           if (err?.response?.status === 401) {
+            await unsubscribePushSilently();
             localStorage.removeItem('accessToken');
             set({ user: null, accessToken: null, isAuthenticated: false });
           }
@@ -85,6 +95,7 @@ const useAuthStore = create(
        * remains before the redirect to /login is issued.
        */
       clearAuth: () => {
+        unsubscribePushSilently();
         localStorage.removeItem('accessToken');
         set({ user: null, accessToken: null, isAuthenticated: false });
       },

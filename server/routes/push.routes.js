@@ -83,12 +83,17 @@ router.post('/subscribe', optionalAuth, async (req, res, next) => {
     });
 
     if (!created) {
+      const userChanged = Boolean(userId && record.userId && record.userId !== userId);
       record.userId = userId || record.userId;
       record.role = resolvedRole || record.role;
       record.p256dh = p256dh;
       record.auth = auth;
       record.userAgent = userAgent || record.userAgent;
-      if (orderId) record.orderId = String(orderId);
+      if (orderId) {
+        record.orderId = String(orderId);
+      } else if (userChanged) {
+        record.orderId = null;
+      }
       await record.save();
     }
 
