@@ -1,0 +1,167 @@
+import bellSoundUrl from '../notification/Bell.mp3';
+import toast from 'react-hot-toast';
+
+// ── Audio Unlock & Playback State ──────────────────────────────────────────
+let isUnlocked = false;
+let unlockPromise = null;
+
+/**
+ * Unlock HTML5 Audio playback via a user tap/gesture.
+ */
+export const unlockAudio = () => {
+  if (isUnlocked) return Promise.resolve(true);
+  if (unlockPromise) return unlockPromise;
+
+  try {
+    const audio = new Audio(bellSoundUrl);
+    audio.volume = 0;
+    const playPromise = audio.play();
+    if (playPromise !== undefined) {
+      unlockPromise = playPromise
+        .then(() => {
+          audio.pause();
+          audio.currentTime = 0;
+          isUnlocked = true;
+          return true;
+        })
+        .catch(() => {
+          return false;
+        })
+        .finally(() => {
+          unlockPromise = null;
+        });
+      return unlockPromise;
+    }
+  } catch (_) {
+    // Unsupported or blocked
+  }
+  return Promise.resolve(false);
+};
+
+// Global one-time unlock listener on user gesture
+if (typeof window !== 'undefined') {
+  const handleUserGesture = () => {
+    unlockAudio();
+  };
+  ['click', 'touchstart', 'keydown'].forEach((ev) => {
+    window.addEventListener(ev, handleUserGesture, { passive: true, once: true });
+  });
+}
+
+/**
+ * Play the cafe order bell sound.
+ * @param {number} times - Number of times to ring (default: 1)
+ */
+export const playBellSound = async (times = 1) => {
+  try {
+    const audio = new Audio(bellSoundUrl);
+    audio.volume = 1.0;
+    await audio.play();
+    isUnlocked = true;
+
+    if (times > 1) {
+      setTimeout(() => {
+        try {
+          const secondAudio = new Audio(bellSoundUrl);
+          secondAudio.volume = 1.0;
+          secondAudio.play().catch(() => {});
+        } catch (_) {}
+      }, 900);
+    }
+  } catch (err) {
+    // Browser may have blocked autoplay without user gesture
+  }
+};
+
+// ── Deduplication Cache ────────────────────────────────────────────────────
+// Prevents playing sound or showing duplicate toasts when both WebSocket
+// and Service Worker Web Push events fire for the exact same order event.
+const recentEventKeys = new Map();
+const DEDUPE_TTL_MS = 60000; // 60 seconds
+
+export const shouldNotifyEvent = (orderId, kind = 'alert') => {
+  if (!orderId) return true;
+  const key = `${orderId}_${kind}`;
+  const now = Date.now();
+
+  if (recentEventKeys.has(key)) {
+    const timestamp = recentEventKeys.get(key);
+    if (now - timestamp < DEDUPE_TTL_MS) {
+      return false; // Duplicate: skip notification
+    }
+  }
+
+  recentEventKeys.set(key, now);
+
+  // Periodic cleanup
+  if (recentEventKeys.size > 200) {
+    for (const [k, t] of recentEventKeys.entries()) {
+      if (now - t > DEDUPE_TTL_MS) recentEventKeys.delete(k);
+    }
+  }
+
+  return true;
+};
+
+/**
+ * Trigger combined Bell Sound + Toast notification with strict deduplication.
+ * Can be called from Socket.io events, Service Worker postMessages, or polling hooks.
+ */
+export const notifyOrderEvent = ({
+  orderId,
+  kind = 'alert',
+  message,
+  playTwice = false,
+  showToast = true,
+}) => {
+  if (!shouldNotifyEvent(orderId, kind)) {
+    return false;
+  }
+
+  // Play bell sound
+  playBellSound(playTwice ? 2 : 1);
+
+  // Vibrate if available on mobile
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate([200, 100, 200]);
+    }
+  } catch (_) {}
+
+  // Show in-page toast
+  if (showToast && message) {
+    toast.success(message, {
+      duration: 5000,
+      icon: '🔔',
+    });
+  }
+
+  return true;
+};
+
+// ── Service Worker postMessage Listener ────────────────────────────────────
+if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('message', (event) => {
+    if (event.data && event.data.type === 'push') {
+      const { orderId, kind, title, body } = event.data;
+      const message = body || title || 'New order alert';
+
+      const triggered = notifyOrderEvent({
+        orderId,
+        kind: kind || 'alert',
+        message,
+        playTwice: false,
+        showToast: true,
+      });
+
+      // Dispatch window event so open pages (StaffOrders, OrderTracking) can update local state/badges
+      if (triggered && typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('doodcafe_push_event', {
+            detail: event.data,
+          })
+        );
+      }
+    }
+  });
+}

@@ -11,9 +11,19 @@ export default function Navbar() {
   const { items, toggleCart } = useCartStore();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [staffUnseenCount, setStaffUnseenCount] = useState(0);
   const profileRef = useRef(null);
   const navigate = useNavigate();
   const location = useLocation();
+
+  // Listen for unseen order count updates from StaffOrders
+  useEffect(() => {
+    const handleStaffUnseen = (e) => {
+      setStaffUnseenCount(e.detail?.count || 0);
+    };
+    window.addEventListener('doodcafe_staff_unseen', handleStaffUnseen);
+    return () => window.removeEventListener('doodcafe_staff_unseen', handleStaffUnseen);
+  }, []);
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -87,12 +97,17 @@ export default function Navbar() {
           {isAuthenticated && ['admin', 'manager', 'staff'].includes(user?.role) && (
             <Link
               to="/staff/orders"
-              className={`nav-link ${isActive('/staff/orders') ? 'nav-link-active' : ''}`}
+              className={`nav-link ${isActive('/staff/orders') ? 'nav-link-active' : ''} inline-flex items-center gap-1.5`}
               id="nav-link-staff-orders"
             >
               <span className="cursive-nav-text text-amber-500 font-bold">
                 Staff Orders & Live Delivery
               </span>
+              {staffUnseenCount > 0 && (
+                <span className="px-1.5 py-0.5 bg-rose-500 text-white text-[10px] font-black rounded-full leading-none animate-pulse">
+                  +{staffUnseenCount}
+                </span>
+              )}
             </Link>
           )}
           {isAuthenticated && user?.role === 'admin' && (
@@ -175,12 +190,17 @@ export default function Navbar() {
                 {isAuthenticated && ['admin', 'manager', 'staff'].includes(user?.role) && (
                   <Link
                     to="/staff/orders"
-                    className="dropdown-item dropdown-item-admin font-bold text-amber-600"
+                    className="dropdown-item dropdown-item-admin font-bold text-amber-600 flex items-center justify-between"
                     role="menuitem"
                     onClick={() => setProfileOpen(false)}
                     id="dropdown-staff-orders"
                   >
                     <span className="cursive-nav-text">Staff Orders & Live Delivery</span>
+                    {staffUnseenCount > 0 && (
+                      <span className="px-1.5 py-0.5 bg-rose-500 text-white text-[10px] font-black rounded-full leading-none">
+                        +{staffUnseenCount}
+                      </span>
+                    )}
                   </Link>
                 )}
                 {isAuthenticated && user?.role === 'admin' && (
@@ -257,8 +277,13 @@ export default function Navbar() {
                 <span className="cursive-nav-text">My Orders</span>
               </Link>
               {isAuthenticated && ['admin', 'manager', 'staff'].includes(user?.role) && (
-                <Link to="/staff/orders" className="mobile-nav-link mobile-nav-admin font-bold text-amber-500" onClick={() => setMobileOpen(false)}>
+                <Link to="/staff/orders" className="mobile-nav-link mobile-nav-admin font-bold text-amber-500 flex items-center justify-between" onClick={() => setMobileOpen(false)}>
                   <span className="cursive-nav-text">Staff Orders & Live Delivery</span>
+                  {staffUnseenCount > 0 && (
+                    <span className="px-2 py-0.5 bg-rose-500 text-white text-[10px] font-black rounded-full leading-none">
+                      +{staffUnseenCount} new
+                    </span>
+                  )}
                 </Link>
               )}
               {isAuthenticated && user?.role === 'admin' && (

@@ -30,6 +30,7 @@ require('./models/SiteSettings');
 require('./models/EventBooking');
 require('./models/Offer');
 require('./models/OfferImage');
+require('./models/PushSubscription');
 
 const authRoutes = require('./routes/auth.routes');
 const menuRoutes = require('./routes/menu.routes');
@@ -43,6 +44,7 @@ const staffRoutes = require('./routes/staff.routes');
 const eventBookingRoutes = require('./routes/eventBooking.routes');
 const offerRoutes = require('./routes/offer.routes');
 const paymentRoutes = require('./routes/payment.routes');
+const pushRoutes = require('./routes/push.routes');
 const { initAdminSocket } = require('./admin/admin.socket');
 
 const app = express();
@@ -241,6 +243,7 @@ app.use('/api/v1/event-bookings', eventBookingRoutes);
 app.use('/api/v1/offers', offerRoutes);
 app.use('/api/v1/payment', paymentRoutes);
 app.use('/api/v1/payments', paymentRoutes);
+app.use('/api/v1/push', pushRoutes);
 
 // ─── Backward Compatibility: /api/* aliases ────────────────────────────────
 app.use('/api/health', healthRoutes);
@@ -257,6 +260,7 @@ app.use('/api/event-bookings', eventBookingRoutes);
 app.use('/api/offers', offerRoutes);
 app.use('/api/payment', paymentRoutes);
 app.use('/api/payments', paymentRoutes);
+app.use('/api/push', pushRoutes);
 
 
 // ─── 6. Client Production Bundle Serving (Hostinger / Unified Deployment) ────

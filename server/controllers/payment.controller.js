@@ -6,6 +6,7 @@ const Order = require('../models/Order');
 const MenuItem = require('../models/MenuItem');
 const ApiResponse = require('../utils/ApiResponse');
 const { emitNewOrder } = require('../admin/admin.socket');
+const { notifyStaffNewOrder } = require('../services/push');
 
 const getPaytmConfig = () => {
   const isProduction = process.env.PAYTM_ENV === 'production';
@@ -416,6 +417,7 @@ const handlePaymentCallback = async (req, res, next) => {
       }
       try {
         emitNewOrder(order.toJSON());
+        notifyStaffNewOrder(order.toJSON());
       } catch (_) {}
     } else if (resultStatus === 'PENDING') {
       // Item 5: Paytm status "PENDING" leaves the order pending (never mark failed or paid)

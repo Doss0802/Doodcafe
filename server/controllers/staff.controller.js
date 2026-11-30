@@ -3,6 +3,7 @@ const Order = require('../models/Order');
 const User = require('../models/User');
 const ApiResponse = require('../utils/ApiResponse');
 const { emitOrderStatusUpdate } = require('../admin/admin.socket');
+const { notifyCustomerOrderCompleted } = require('../services/push');
 
 /**
  * Helper to compute start & end of current day in Asia/Kolkata timezone
@@ -315,6 +316,10 @@ const markOrderHandedOver = async (req, res, next) => {
       // Non-fatal
     }
 
+    try {
+      notifyCustomerOrderCompleted(orderData, 'ready');
+    } catch (_) {}
+
     return ApiResponse.success(res, {
       statusCode: 200,
       message: 'Order successfully marked as handed over',
@@ -412,6 +417,7 @@ const updateStaffOrderStatus = async (req, res, next) => {
       });
     }
 
+    const oldStatus = order.status;
     order.status = status;
     await order.save();
 
@@ -425,6 +431,10 @@ const updateStaffOrderStatus = async (req, res, next) => {
     } catch (_) {
       // Non-fatal
     }
+
+    try {
+      notifyCustomerOrderCompleted(plain, oldStatus);
+    } catch (_) {}
 
     return ApiResponse.success(res, {
       statusCode: 200,

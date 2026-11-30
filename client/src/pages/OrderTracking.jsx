@@ -1,10 +1,11 @@
 import { useEffect, useState, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { CheckCircle, Clock, ChefHat, XCircle, ArrowLeft, Printer } from 'lucide-react';
+import { CheckCircle, Clock, ChefHat, XCircle, ArrowLeft, Printer, Bell, BellRing } from 'lucide-react';
 import axiosInstance from '../api/axiosInstance';
 import Bill from '../components/Bill';
 import { printBillOrder } from '../utils/printBill';
 import useOrderBell from '../hooks/useOrderBell';
+import { usePushSubscription } from '../hooks/usePushSubscription';
 
 const STATUS_STEPS = [
   { key: 'placed',    label: 'Placed',           icon: CheckCircle },
@@ -27,6 +28,12 @@ export default function OrderTracking() {
   const [loading, setLoading] = useState(true);
   const isMountedRef = useRef(true);
   const { SoundBanner } = useOrderBell(order);
+  const {
+    isIosNonStandalone,
+    isSubscribed,
+    loading: pushLoading,
+    subscribe: subscribePush,
+  } = usePushSubscription({ defaultRole: 'customer' });
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -132,6 +139,49 @@ export default function OrderTracking() {
             <div className="cancelled-banner">
               <XCircle size={32} />
               <p>This order was cancelled.</p>
+            </div>
+          )}
+
+          {/* Push Notification Alert Prompt */}
+          {order.status !== 'delivered' && order.status !== 'handed_over' && order.status !== 'cancelled' && (
+            <div className="my-4 p-4 rounded-2xl border border-amber-200 bg-amber-50/60 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start sm:items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center shrink-0">
+                  {isSubscribed ? <BellRing size={18} className="text-emerald-600" /> : <Bell size={18} />}
+                </div>
+                <div>
+                  <h4 className="text-xs sm:text-sm font-bold text-stone-900 m-0">
+                    {isSubscribed ? 'Alerts Enabled' : 'Get notified when your order is ready'}
+                  </h4>
+                  <p className="text-[11px] sm:text-xs text-stone-600 m-0 mt-0.5">
+                    {isSubscribed
+                      ? 'We will ring a bell and send a notification when your order is ready.'
+                      : 'Receive a sound & push alert the moment your order is ready.'}
+                  </p>
+                  {isIosNonStandalone && !isSubscribed && (
+                    <p className="text-[11px] text-amber-800 font-medium m-0 mt-1 bg-amber-100/70 px-2 py-1 rounded-md">
+                      Share &gt; Add to Home Screen, then open the app icon and tap Enable
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {!isSubscribed ? (
+                <button
+                  type="button"
+                  onClick={() => subscribePush('customer', order.id)}
+                  disabled={pushLoading}
+                  className="clay-btn clay-gold px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shrink-0 shadow-sm cursor-pointer disabled:opacity-50"
+                >
+                  <Bell size={15} />
+                  <span>{pushLoading ? 'Enabling…' : 'Notify me when my order is ready'}</span>
+                </button>
+              ) : (
+                <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-100/70 border border-emerald-300 text-emerald-800 text-xs font-bold shrink-0">
+                  <CheckCircle size={14} className="text-emerald-600" />
+                  <span>Alerts Active</span>
+                </div>
+              )}
             </div>
           )}
 

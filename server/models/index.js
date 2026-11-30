@@ -6,6 +6,7 @@ const Order = require('./Order');
 const SiteSettings = require('./SiteSettings');
 const Finance = require('./Finance');
 const Inventory = require('./Inventory');
+const PushSubscription = require('./PushSubscription');
 
 module.exports = {
   sequelize,
@@ -16,4 +17,5 @@ module.exports = {
   SiteSettings,
   Finance,
   Inventory,
+  PushSubscription,
 };

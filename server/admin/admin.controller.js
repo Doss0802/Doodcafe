@@ -5,6 +5,7 @@ const SiteSettings = require('../models/SiteSettings');
 const User = require('../models/User');
 const ApiResponse = require('../utils/ApiResponse');
 const { emitOrderStatusUpdate } = require('./admin.socket');
+const { notifyCustomerOrderCompleted } = require('../services/push');
 
 /**
  * ─── 1. Comprehensive Revenue & Profit/Loss Trends (Daily, Weekly, Monthly) ───
@@ -234,6 +235,7 @@ const updateOrderStatus = async (req, res, next) => {
       });
     }
 
+    const oldStatus = order.status;
     order.status = status;
     await order.save();
 
@@ -243,6 +245,10 @@ const updateOrderStatus = async (req, res, next) => {
     if (req.io) {
       req.io.emit('orderStatusUpdated', orderJson);
     }
+
+    try {
+      notifyCustomerOrderCompleted(orderJson, oldStatus);
+    } catch (_) {}
 
     return ApiResponse.success(res, {
       statusCode: 200,

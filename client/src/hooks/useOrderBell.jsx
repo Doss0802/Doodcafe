@@ -6,6 +6,7 @@ import {
   isNotificationStatus,
   getOrderCompletedToastMessage,
 } from '../config/notificationConfig';
+import { shouldNotifyEvent } from '../utils/soundNotification';
 
 // ── LocalStorage Idempotency Helpers ─────────────────────────────────────────
 const STORAGE_KEY = 'doodcafe_notified_orders';
@@ -147,6 +148,11 @@ export function useOrderBell(ordersInput) {
   const triggerOrderNotification = useCallback(
     async (order) => {
       if (!order) return;
+
+      const orderId = order.id || order._id || order.orderNumber;
+      if (!shouldNotifyEvent(orderId, 'order_completed')) {
+        return;
+      }
 
       // 1. Immediately record in localStorage so reload/reconnect never replays it
       recordOrderNotified(order);

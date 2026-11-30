@@ -17,6 +17,9 @@ import {
   Printer,
   Receipt,
   ArrowRight,
+  Bell,
+  BellRing,
+  BellOff,
 } from 'lucide-react';
 import axiosInstance from '../../api/axiosInstance';
 import { useOrderStream } from './components/useStaffOrderStream';
@@ -32,6 +35,8 @@ import LiveKitchen from './components/StaffLiveKitchen';
 import OrderMonitor from './components/OrderMonitor';
 import StaffCustomerModal from './components/StaffCustomerModal';
 import { printBillOrder } from '../../utils/printBill';
+import { usePushSubscription } from '../../hooks/usePushSubscription';
+import { notifyOrderEvent, unlockAudio } from '../../utils/soundNotification';
 import toast from 'react-hot-toast';
 
 /* ─── Static Tailwind Badge Lookup Maps (Strict Tailwind v4 Compliant) ─── */
@@ -73,6 +78,80 @@ const Card = ({ children, className = '' }) => (
 
 export default function StaffOrders() {
   const [activeTab, setActiveTab] = useState('takeaway'); // 'takeaway' | 'dine-in' | 'kitchen'
+  const activeTabRef = useRef(activeTab);
+  useEffect(() => {
+    activeTabRef.current = activeTab;
+  }, [activeTab]);
+
+  // Unseen new order count badges per tab
+  const [unseenCounts, setUnseenCounts] = useState({
+    takeaway: 0,
+    'dine-in': 0,
+    kitchen: 0,
+  });
+
+  // Web Push Subscription Hook
+  const {
+    status: pushStatus,
+    loading: pushLoading,
+    subscribe: subscribeStaffPush,
+    unsubscribe: unsubscribeStaffPush,
+  } = usePushSubscription({ defaultRole: 'staff' });
+
+  const handleToggleAlerts = async () => {
+    unlockAudio();
+    if (pushStatus === 'blocked') {
+      toast.error('Alert notifications are blocked in browser settings. Please allow notifications for this site.');
+      return;
+    }
+    if (pushStatus === 'on') {
+      await unsubscribeStaffPush();
+    } else {
+      await subscribeStaffPush('staff');
+    }
+  };
+
+  const handleTabChange = (newTab) => {
+    setActiveTab(newTab);
+    setUnseenCounts((prev) => ({
+      ...prev,
+      [newTab]: 0,
+    }));
+  };
+
+  const totalUnseen = unseenCounts.takeaway + unseenCounts['dine-in'] + unseenCounts.kitchen;
+
+  // Sync PWA App Badge & dispatch event for Navbar badge
+  useEffect(() => {
+    if (typeof navigator !== 'undefined') {
+      if ('setAppBadge' in navigator && totalUnseen > 0) {
+        navigator.setAppBadge(totalUnseen).catch(() => {});
+      } else if ('clearAppBadge' in navigator && totalUnseen === 0) {
+        navigator.clearAppBadge().catch(() => {});
+      }
+    }
+
+    window.dispatchEvent(
+      new CustomEvent('doodcafe_staff_unseen', {
+        detail: { count: totalUnseen },
+      })
+    );
+  }, [totalUnseen]);
+
+  // Clear badge on unmount
+  useEffect(() => {
+    return () => {
+      window.dispatchEvent(
+        new CustomEvent('doodcafe_staff_unseen', {
+          detail: { count: 0 },
+        })
+      );
+      if (typeof navigator !== 'undefined' && 'clearAppBadge' in navigator) {
+        navigator.clearAppBadge().catch(() => {});
+      }
+    };
+  }, []);
+
   const [takeawayOrders, setTakeawayOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -134,6 +213,27 @@ export default function StaffOrders() {
     };
   }, [fetchOrders]);
 
+  // --- Listen for Service Worker Web Push events via window ---
+  useEffect(() => {
+    const handlePushEvent = (e) => {
+      const data = e.detail;
+      if (!data) return;
+      const rawType = data.orderType || (data.order && resolveOrderType(data.order)) || '';
+      const targetTab = rawType === 'delivery' ? 'kitchen' : rawType === 'dine-in' ? 'dine-in' : 'takeaway';
+      setUnseenCounts((prev) => {
+        if (activeTabRef.current === targetTab) return prev;
+        return {
+          ...prev,
+          [targetTab]: (prev[targetTab] || 0) + 1,
+        };
+      });
+      fetchOrders(true);
+    };
+
+    window.addEventListener('doodcafe_push_event', handlePushEvent);
+    return () => window.removeEventListener('doodcafe_push_event', handlePushEvent);
+  }, [fetchOrders]);
+
   // --- useOrderStream for Live Kitchen Display (owns socket singleton) ---
   const {
     orders: liveOrders,
@@ -145,8 +245,25 @@ export default function StaffOrders() {
     role: 'staff',
     orderFilter: 'all',
     onNewOrder: (freshOrder) => {
+      const orderType = resolveOrderType(freshOrder);
+      const targetTab = orderType === 'delivery' ? 'kitchen' : orderType; // 'takeaway' | 'dine-in' | 'kitchen'
       const orderNum = freshOrder?.billNumber || freshOrder?.orderNumber || (freshOrder?.id ? String(freshOrder.id).slice(-5) : '');
-      toast.success('🔔 New order arrived! #' + orderNum);
+      const typeLabel = orderType === 'takeaway' ? 'Takeaway' : orderType === 'dine-in' ? 'Dine-in' : 'Delivery';
+
+      notifyOrderEvent({
+        orderId: freshOrder?.id || freshOrder?._id,
+        kind: 'new_order',
+        message: `🔔 New order #${orderNum} (${typeLabel}) arrived!`,
+      });
+
+      setUnseenCounts((prev) => {
+        if (activeTabRef.current === targetTab) return prev;
+        return {
+          ...prev,
+          [targetTab]: (prev[targetTab] || 0) + 1,
+        };
+      });
+
       fetchOrders(true);
     },
     onStatusUpdate: () => {
@@ -374,6 +491,40 @@ export default function StaffOrders() {
           </div>
 
           <div className="flex items-center gap-2">
+            {/* Enable Alerts / Notifications Button */}
+            <button
+              type="button"
+              onClick={handleToggleAlerts}
+              disabled={pushLoading}
+              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl font-semibold text-xs sm:text-sm border transition shadow-sm min-h-[40px] cursor-pointer disabled:opacity-50 ${
+                pushStatus === 'on'
+                  ? 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100'
+                  : pushStatus === 'blocked'
+                  ? 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
+                  : 'bg-white text-stone-700 border-stone-200 hover:bg-stone-50'
+              }`}
+              title={
+                pushStatus === 'on'
+                  ? 'Push & Sound Alerts Active (Tap to turn off)'
+                  : pushStatus === 'blocked'
+                  ? 'Notifications are blocked in browser settings'
+                  : 'Enable Push & Sound Alerts'
+              }
+            >
+              {pushLoading ? (
+                <span className="w-3.5 h-3.5 border-2 border-stone-600 border-t-transparent rounded-full animate-spin" />
+              ) : pushStatus === 'on' ? (
+                <BellRing size={15} className="text-emerald-600 animate-pulse" />
+              ) : pushStatus === 'blocked' ? (
+                <BellOff size={15} className="text-rose-500" />
+              ) : (
+                <Bell size={15} className="text-stone-500" />
+              )}
+              <span>
+                {pushStatus === 'on' ? 'Alerts On' : pushStatus === 'blocked' ? 'Alerts Blocked' : 'Enable Alerts'}
+              </span>
+            </button>
+
             <button
               onClick={() => fetchOrders(false)}
               disabled={refreshing}
@@ -395,7 +546,7 @@ export default function StaffOrders() {
         <div className="hidden xl:flex bg-stone-200/70 p-1.5 rounded-2xl gap-2 mb-6 max-w-2xl">
           <button
             type="button"
-            onClick={() => setActiveTab('takeaway')}
+            onClick={() => handleTabChange('takeaway')}
             className={`flex-1 py-2.5 px-3 min-h-[44px] rounded-xl font-bold text-sm flex items-center justify-center gap-2 clay-btn ${
               activeTab === 'takeaway'
                 ? 'clay-gold clay-active text-stone-900'
@@ -411,11 +562,16 @@ export default function StaffOrders() {
             >
               {pendingTakeawayCount}
             </span>
+            {unseenCounts.takeaway > 0 && (
+              <span className="text-[10px] px-1.5 py-0.5 rounded-full font-black bg-rose-500 text-white animate-pulse">
+                +{unseenCounts.takeaway} New
+              </span>
+            )}
           </button>
 
           <button
             type="button"
-            onClick={() => setActiveTab('dine-in')}
+            onClick={() => handleTabChange('dine-in')}
             className={`flex-1 py-2.5 px-3 min-h-[44px] rounded-xl font-bold text-sm flex items-center justify-center gap-2 clay-btn ${
               activeTab === 'dine-in'
                 ? 'clay-gold clay-active text-stone-900'
@@ -431,11 +587,16 @@ export default function StaffOrders() {
             >
               {pendingDineInCount}
             </span>
+            {unseenCounts['dine-in'] > 0 && (
+              <span className="text-[10px] px-1.5 py-0.5 rounded-full font-black bg-rose-500 text-white animate-pulse">
+                +{unseenCounts['dine-in']} New
+              </span>
+            )}
           </button>
 
           <button
             type="button"
-            onClick={() => setActiveTab('kitchen')}
+            onClick={() => handleTabChange('kitchen')}
             className={`flex-1 py-2.5 px-3 min-h-[44px] rounded-xl font-bold text-sm flex items-center justify-center gap-2 clay-btn ${
               activeTab === 'kitchen'
                 ? 'clay-gold clay-active text-stone-900'
@@ -451,6 +612,11 @@ export default function StaffOrders() {
             >
               {pendingDeliveryCount}
             </span>
+            {unseenCounts.kitchen > 0 && (
+              <span className="text-[10px] px-1.5 py-0.5 rounded-full font-black bg-rose-500 text-white animate-pulse">
+                +{unseenCounts.kitchen} New
+              </span>
+            )}
           </button>
         </div>
 
@@ -742,7 +908,7 @@ export default function StaffOrders() {
       <nav className="fixed bottom-0 left-0 right-0 z-40 xl:hidden bg-white/95 backdrop-blur-md border-t border-stone-200 flex p-1 pb-[calc(4px+env(safe-area-inset-bottom))] shadow-lg gap-1">
         <button
           type="button"
-          onClick={() => setActiveTab('takeaway')}
+          onClick={() => handleTabChange('takeaway')}
           className={`flex-1 flex flex-col items-center justify-center gap-0.5 py-2 min-h-[52px] rounded-xl text-[11px] font-bold transition-all ${
             activeTab === 'takeaway' ? 'clay-btn clay-gold clay-active text-stone-900' : 'text-stone-500 hover:text-stone-800'
           }`}
@@ -754,13 +920,18 @@ export default function StaffOrders() {
                 {pendingTakeawayCount}
               </span>
             )}
+            {unseenCounts.takeaway > 0 && (
+              <span className="absolute -top-2.5 -left-2 bg-rose-500 text-white text-[9px] font-black px-1.5 py-0.2 rounded-full leading-tight animate-bounce">
+                +{unseenCounts.takeaway}
+              </span>
+            )}
           </div>
           <span>Takeaway</span>
         </button>
 
         <button
           type="button"
-          onClick={() => setActiveTab('dine-in')}
+          onClick={() => handleTabChange('dine-in')}
           className={`flex-1 flex flex-col items-center justify-center gap-0.5 py-2 min-h-[52px] rounded-xl text-[11px] font-bold transition-all ${
             activeTab === 'dine-in' ? 'clay-btn clay-gold clay-active text-stone-900' : 'text-stone-500 hover:text-stone-800'
           }`}
@@ -772,13 +943,18 @@ export default function StaffOrders() {
                 {pendingDineInCount}
               </span>
             )}
+            {unseenCounts['dine-in'] > 0 && (
+              <span className="absolute -top-2.5 -left-2 bg-rose-500 text-white text-[9px] font-black px-1.5 py-0.2 rounded-full leading-tight animate-bounce">
+                +{unseenCounts['dine-in']}
+              </span>
+            )}
           </div>
           <span>Dine-in</span>
         </button>
 
         <button
           type="button"
-          onClick={() => setActiveTab('kitchen')}
+          onClick={() => handleTabChange('kitchen')}
           className={`flex-1 flex flex-col items-center justify-center gap-0.5 py-2 min-h-[52px] rounded-xl text-[11px] font-bold transition-all ${
             activeTab === 'kitchen' ? 'clay-btn clay-gold clay-active text-stone-900' : 'text-stone-500 hover:text-stone-800'
           }`}
@@ -788,6 +964,11 @@ export default function StaffOrders() {
             {pendingDeliveryCount > 0 && (
               <span className="absolute -top-1.5 -right-2 bg-amber-500 text-white text-[10px] font-bold px-1.5 py-0.2 rounded-full leading-tight">
                 {pendingDeliveryCount}
+              </span>
+            )}
+            {unseenCounts.kitchen > 0 && (
+              <span className="absolute -top-2.5 -left-2 bg-rose-500 text-white text-[9px] font-black px-1.5 py-0.2 rounded-full leading-tight animate-bounce">
+                +{unseenCounts.kitchen}
               </span>
             )}
           </div>

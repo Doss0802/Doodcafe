@@ -6,6 +6,7 @@ const MenuItem = require('../models/MenuItem');
 const Category = require('../models/Category');
 const ApiResponse = require('../utils/ApiResponse');
 const { emitNewOrder } = require('../admin/admin.socket');
+const { notifyStaffNewOrder } = require('../services/push');
 
 // @desc   Place a new order with stock & availability validation
 // @route  POST /api/v1/orders
@@ -194,8 +195,9 @@ const placeOrder = async (req, res, next) => {
     // Real-time live-sync: Broadcast new order to Admin Panel
     try {
       emitNewOrder(newOrder);
+      notifyStaffNewOrder(newOrder);
     } catch (socketErr) {
-      // Socket emission error is non-fatal
+      // Socket emission / push error is non-fatal
     }
 
     return ApiResponse.success(res, {
