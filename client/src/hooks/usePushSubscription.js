@@ -16,7 +16,9 @@ function urlBase64ToUint8Array(base64String) {
 
 const isIOS = () => {
   if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
-  return /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+  const ua = navigator.userAgent || '';
+  const isIPadOS = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+  return (/iPad|iPhone|iPod/.test(ua) || isIPadOS) && !window.MSStream;
 };
 
 const isStandalone = () => {
@@ -157,7 +159,7 @@ export function usePushSubscription(options = {}) {
 
       if (isIosNonStandalone) {
         setIosPrompt(true);
-        toast('Share > Add to Home Screen, then open the app icon and tap Enable', {
+        toast('Tap Share, then Add to Home Screen, open the Dood Cafe icon, then tap Notify me.', {
           icon: '📲',
           duration: 6000,
         });

@@ -1,9 +1,45 @@
 import bellSoundUrl from '../notification/Bell.mp3';
 import toast from 'react-hot-toast';
 
+// ── Debug Logger (no secrets) ──────────────────────────────────────────────
+export const debugBellLog = (reason, details = {}) => {
+  try {
+    if (typeof localStorage !== 'undefined' && localStorage.getItem('debugBell') === '1') {
+      console.log('[debugBell]', reason, details);
+    }
+  } catch (_) {}
+};
+
 // ── Audio Unlock & Playback State ──────────────────────────────────────────
 let isUnlocked = false;
 let unlockPromise = null;
+let sharedAudio = null;
+const unlockListeners = new Set();
+
+const getSharedAudio = () => {
+  if (typeof Audio === 'undefined') return null;
+  if (!sharedAudio) {
+    sharedAudio = new Audio(bellSoundUrl);
+    sharedAudio.preload = 'auto';
+  }
+  return sharedAudio;
+};
+
+const notifyUnlockListeners = () => {
+  unlockListeners.forEach((cb) => {
+    try {
+      cb(true);
+    } catch (_) {}
+  });
+};
+
+export const isAudioUnlocked = () => isUnlocked;
+
+export const onAudioUnlock = (cb) => {
+  if (typeof cb !== 'function') return () => {};
+  unlockListeners.add(cb);
+  return () => unlockListeners.delete(cb);
+};
 
 /**
  * Unlock HTML5 Audio playback via a user tap/gesture.
@@ -13,7 +49,9 @@ export const unlockAudio = () => {
   if (unlockPromise) return unlockPromise;
 
   try {
-    const audio = new Audio(bellSoundUrl);
+    const audio = getSharedAudio();
+    if (!audio) return Promise.resolve(false);
+    audio.muted = true;
     audio.volume = 0;
     const playPromise = audio.play();
     if (playPromise !== undefined) {
@@ -21,10 +59,16 @@ export const unlockAudio = () => {
         .then(() => {
           audio.pause();
           audio.currentTime = 0;
+          audio.muted = false;
+          audio.volume = 1.0;
           isUnlocked = true;
+          notifyUnlockListeners();
+          debugBellLog('audio_unlocked');
           return true;
         })
         .catch(() => {
+          audio.muted = false;
+          audio.volume = 1.0;
           return false;
         })
         .finally(() => {
@@ -38,13 +82,19 @@ export const unlockAudio = () => {
   return Promise.resolve(false);
 };
 
-// Global one-time unlock listener on user gesture
+// Global unlock listener on user gesture: stays attached until audio actually unlocks
 if (typeof window !== 'undefined') {
-  const handleUserGesture = () => {
-    unlockAudio();
+  const gestureEvents = ['pointerdown', 'click', 'touchend', 'keydown'];
+  const detachListeners = () => {
+    gestureEvents.forEach((ev) => window.removeEventListener(ev, handleUserGesture));
   };
-  ['click', 'touchstart', 'keydown'].forEach((ev) => {
-    window.addEventListener(ev, handleUserGesture, { passive: true, once: true });
+  const handleUserGesture = () => {
+    unlockAudio().then((ok) => {
+      if (ok) detachListeners();
+    });
+  };
+  gestureEvents.forEach((ev) => {
+    window.addEventListener(ev, handleUserGesture, { passive: true });
   });
 }
 
@@ -54,23 +104,33 @@ if (typeof window !== 'undefined') {
  */
 export const playBellSound = async (times = 1) => {
   try {
-    const audio = new Audio(bellSoundUrl);
+    const audio = getSharedAudio();
+    if (!audio) return false;
+    audio.muted = false;
     audio.volume = 1.0;
+    audio.currentTime = 0;
     await audio.play();
     isUnlocked = true;
+    notifyUnlockListeners();
+    debugBellLog('audio_played', { times });
 
     if (times > 1) {
       setTimeout(() => {
         try {
-          const secondAudio = new Audio(bellSoundUrl);
-          secondAudio.volume = 1.0;
-          secondAudio.play().catch(() => {});
+          const secondAudio = getSharedAudio();
+          if (secondAudio) {
+            secondAudio.muted = false;
+            secondAudio.volume = 1.0;
+            secondAudio.currentTime = 0;
+            secondAudio.play().catch(() => {});
+          }
         } catch (_) {}
       }, 900);
     }
     return true;
   } catch (_) {
     // Browser may have blocked autoplay without user gesture
+    debugBellLog('audio_blocked');
     return false;
   }
 };
@@ -97,6 +157,7 @@ export const shouldNotifyEvent = (orderId, kind = 'alert') => {
   if (recentEventKeys.has(key)) {
     const timestamp = recentEventKeys.get(key);
     if (now - timestamp < DEDUPE_TTL_MS) {
+      debugBellLog('skipped_dedupe_cache', { orderId, kind: normalizedKind });
       return false; // Duplicate: skip notification
     }
   }
@@ -162,6 +223,11 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
         message,
         playTwice: false,
         showToast: true,
+      });
+
+      debugBellLog(triggered ? 'sw_push_played' : 'sw_push_skipped', {
+        orderId,
+        kind: kind || 'alert',
       });
 
       // Dispatch window event so open pages (StaffOrders, OrderTracking) can update local state/badges

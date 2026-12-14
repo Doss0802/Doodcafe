@@ -14,7 +14,7 @@ export default function SoundBanner({ onEnable }) {
         title="Tap to enable audio notification when your order is ready"
       >
         <Volume2 size={14} className="text-amber-600" />
-        <span>Tap to enable order sound</span>
+        <span>Tap anywhere to enable sound</span>
       </button>
     </div>
   );

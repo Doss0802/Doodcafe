@@ -172,15 +172,19 @@ const notifyStaffNewOrder = async (order) => {
 };
 
 /**
- * Helper to notify customer when order is completed.
+ * Helper to notify customer when order becomes ready or is completed.
+ * Fires once per order across ready -> delivered/handed_over transitions.
  */
 const notifyCustomerOrderCompleted = async (order, previousStatus = null) => {
   if (!order) return;
-  const newStatus = String(order.status || '').toLowerCase();
-  const oldStatus = String(previousStatus || '').toLowerCase();
+  const newStatus = String(order.status || '').trim().toLowerCase();
+  const oldStatus = String(previousStatus || '').trim().toLowerCase();
 
-  const isCompleted = ['delivered', 'handed_over'].includes(newStatus);
-  if (!isCompleted || (previousStatus && oldStatus === newStatus)) {
+  const notifiableStatuses = ['ready', 'delivered', 'handed_over'];
+  const isReadyOrCompleted = notifiableStatuses.includes(newStatus);
+  const wasAlreadyNotified = notifiableStatuses.includes(oldStatus);
+
+  if (!isReadyOrCompleted || oldStatus === newStatus || (previousStatus && wasAlreadyNotified)) {
     return;
   }
 
@@ -188,7 +192,12 @@ const notifyCustomerOrderCompleted = async (order, previousStatus = null) => {
     const orderNum = order.billNumber || (order.orderNumber ? `ORD-${order.orderNumber}` : 'ORD');
     const rawType = (order.orderType || '').toLowerCase();
     let body = `Order ${orderNum} is ready!`;
-    if (rawType === 'takeaway') {
+    if (newStatus === 'ready') {
+      body =
+        rawType === 'takeaway'
+          ? `Order ${orderNum} is ready, please collect it at the counter.`
+          : `Order ${orderNum} is ready!`;
+    } else if (rawType === 'takeaway') {
       body = `Order ${orderNum} is ready, please collect it at the counter.`;
     } else if (rawType === 'delivery') {
       body = `Order ${orderNum} has been completed.`;
@@ -197,7 +206,7 @@ const notifyCustomerOrderCompleted = async (order, previousStatus = null) => {
     }
 
     const payload = {
-      title: 'Dood Cafe — Order Completed',
+      title: newStatus === 'ready' ? 'Dood Cafe — Order Ready' : 'Dood Cafe — Order Completed',
       body,
       icon: '/cafe_logo.png',
       badge: '/cafe_logo.png',

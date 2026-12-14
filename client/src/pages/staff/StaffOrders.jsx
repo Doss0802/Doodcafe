@@ -175,6 +175,7 @@ export default function StaffOrders() {
   const [billModalOrder, setBillModalOrder] = useState(null);
 
   const searchInputRef = useRef(null);
+  const refetchLiveOrdersRef = useRef(null);
 
   // ─── Fetch Takeaway Orders ───
   const fetchOrders = useCallback(async (isSilent = false) => {
@@ -229,6 +230,9 @@ export default function StaffOrders() {
         };
       });
       fetchOrders(true);
+      if (refetchLiveOrdersRef.current) {
+        refetchLiveOrdersRef.current(true);
+      }
     };
 
     window.addEventListener('doodcafe_push_event', handlePushEvent);
@@ -251,6 +255,17 @@ export default function StaffOrders() {
       const orderNum = freshOrder?.billNumber || freshOrder?.orderNumber || (freshOrder?.id ? String(freshOrder.id).slice(-5) : '');
       const typeLabel = orderType === 'takeaway' ? 'Takeaway' : orderType === 'dine-in' ? 'Dine-in' : 'Delivery';
 
+      if (orderType === 'takeaway' && freshOrder) {
+        const freshId = freshOrder.id || freshOrder._id;
+        setTakeawayOrders((prev) => {
+          const exists = freshId && prev.some((o) => (o.id || o._id) === freshId);
+          if (exists) {
+            return prev.map((o) => ((o.id || o._id) === freshId ? { ...o, ...freshOrder } : o));
+          }
+          return [freshOrder, ...prev];
+        });
+      }
+
       const triggered = notifyOrderEvent({
         orderId: freshOrder?.id || freshOrder?._id,
         kind: 'new',
@@ -269,10 +284,22 @@ export default function StaffOrders() {
 
       fetchOrders(true);
     },
-    onStatusUpdate: () => {
+    onStatusUpdate: (updatedPayload) => {
+      if (updatedPayload && typeof updatedPayload === 'object') {
+        const updatedId = updatedPayload.orderId || updatedPayload.id || updatedPayload._id;
+        if (updatedId) {
+          setTakeawayOrders((prev) =>
+            prev.map((o) => ((o.id || o._id) === updatedId ? { ...o, ...updatedPayload } : o))
+          );
+        }
+      }
       fetchOrders(true);
     },
   });
+
+  useEffect(() => {
+    refetchLiveOrdersRef.current = refetchLiveOrders;
+  }, [refetchLiveOrders]);
 
   // Focus search input on initial mount or when switching to takeaway tab
   useEffect(() => {
@@ -539,7 +566,10 @@ export default function StaffOrders() {
             )}
 
             <button
-              onClick={() => fetchOrders(false)}
+              onClick={() => {
+                fetchOrders(false);
+                refetchLiveOrders(false);
+              }}
               disabled={refreshing}
               className="inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-stone-200 rounded-xl text-stone-700 font-semibold text-xs sm:text-sm shadow-sm hover:bg-stone-50 transition active:scale-95 disabled:opacity-50 min-h-[40px]"
               title="Manual Refresh"

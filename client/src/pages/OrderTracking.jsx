@@ -6,6 +6,7 @@ import Bill from '../components/Bill';
 import { printBillOrder } from '../utils/printBill';
 import useOrderBell from '../hooks/useOrderBell';
 import { usePushSubscription } from '../hooks/usePushSubscription';
+import { CUSTOMER_ORDER_POLL_INTERVAL_MS } from '../config/notificationConfig';
 
 const STATUS_STEPS = [
   { key: 'placed',    label: 'Placed',           icon: CheckCircle },
@@ -14,12 +15,13 @@ const STATUS_STEPS = [
 ];
 
 const STATUS_META = {
-  pending:   { label: 'Order Placed',      color: '#059669', stepIdx: 0 },
-  confirmed: { label: 'Order Placed',      color: '#059669', stepIdx: 0 },
-  preparing: { label: 'Preparing',         color: '#F59E0B', stepIdx: 1 },
-  ready:     { label: 'Ready for Pickup',  color: '#10B981', stepIdx: 2 },
-  delivered: { label: 'Ready for Pickup',  color: '#059669', stepIdx: 2 },
-  cancelled: { label: 'Cancelled',         color: '#EF4444', stepIdx: -1 },
+  pending:     { label: 'Order Placed',      color: '#059669', stepIdx: 0 },
+  confirmed:   { label: 'Order Placed',      color: '#059669', stepIdx: 0 },
+  preparing:   { label: 'Preparing',         color: '#F59E0B', stepIdx: 1 },
+  ready:       { label: 'Ready for Pickup',  color: '#10B981', stepIdx: 2 },
+  delivered:   { label: 'Completed',         color: '#059669', stepIdx: 2 },
+  handed_over: { label: 'Completed',         color: '#059669', stepIdx: 2 },
+  cancelled:   { label: 'Cancelled',         color: '#EF4444', stepIdx: -1 },
 };
 
 export default function OrderTracking() {
@@ -27,14 +29,27 @@ export default function OrderTracking() {
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const isMountedRef = useRef(true);
-  const { SoundBanner } = useOrderBell(order);
+  const orderStatusRef = useRef(null);
+  const { SoundBanner } = useOrderBell(order, {
+    orderId: id,
+    onOrderUpdate: (updatedOrder) => {
+      if (!isMountedRef.current || !updatedOrder) return;
+      setOrder((prev) => (prev ? { ...prev, ...updatedOrder } : updatedOrder));
+    },
+  });
   const {
+    isSupported,
     isIosNonStandalone,
     isPushAvailable,
     isSubscribed,
+    status: pushStatus,
     loading: pushLoading,
     subscribe: subscribePush,
   } = usePushSubscription({ defaultRole: 'customer' });
+
+  useEffect(() => {
+    orderStatusRef.current = order?.status || null;
+  }, [order?.status]);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -57,13 +72,34 @@ export default function OrderTracking() {
       }
     };
 
+    const isTerminalStatus = () =>
+      ['delivered', 'handed_over', 'cancelled'].includes(orderStatusRef.current);
+
+    const checkNowIfVisible = () => {
+      if (!document.hidden && !isTerminalStatus()) {
+        fetchOrder();
+      }
+    };
+
     fetchOrder();
 
-    // Light polling every 10 seconds for real-time status updates while page is open
-    const interval = setInterval(fetchOrder, 10000);
+    // Poll every 10s while visible (pause when hidden)
+    const interval = setInterval(checkNowIfVisible, CUSTOMER_ORDER_POLL_INTERVAL_MS);
+
+    const handleVisibilityChange = () => {
+      if (!document.hidden) checkNowIfVisible();
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('focus', checkNowIfVisible);
+    window.addEventListener('online', checkNowIfVisible);
+
     return () => {
       isMountedRef.current = false;
       clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('focus', checkNowIfVisible);
+      window.removeEventListener('online', checkNowIfVisible);
     };
   }, [id]);
 
@@ -148,45 +184,48 @@ export default function OrderTracking() {
             <div className="my-4 p-4 rounded-2xl border border-amber-200 bg-amber-50/60 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-start sm:items-center gap-3">
                 <div className="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center shrink-0">
-                  {isSubscribed ? <BellRing size={18} className="text-emerald-600" /> : <Bell size={18} />}
+                  {pushStatus === 'on' ? <BellRing size={18} className="text-emerald-600" /> : <Bell size={18} />}
                 </div>
                 <div>
                   <h4 className="text-xs sm:text-sm font-bold text-stone-900 m-0">
-                    {isSubscribed ? 'Alerts Enabled' : 'Get notified when your order is ready'}
+                    {pushStatus === 'on' ? 'Alerts on' : 'Order Ready Alerts'}
                   </h4>
                   <p className="text-[11px] sm:text-xs text-stone-600 m-0 mt-0.5">
-                    {isSubscribed
-                      ? 'We will ring a bell and send a notification when your order is ready.'
-                      : 'Receive a sound & push alert the moment your order is ready.'}
+                    Get an alert even when your phone is locked or the app is closed.
                   </p>
-                  {isIosNonStandalone && !isSubscribed && (
-                    <p className="text-[11px] text-amber-800 font-medium m-0 mt-1 bg-amber-100/70 px-2 py-1 rounded-md">
-                      Share &gt; Add to Home Screen, then open the app icon and tap Enable
-                    </p>
-                  )}
                 </div>
               </div>
 
-              {!isPushAvailable ? (
-                <span className="text-xs font-semibold text-stone-500 bg-stone-100 border border-stone-200 px-3 py-1.5 rounded-xl shrink-0">
-                  Push alerts unavailable on server
-                </span>
-              ) : !isSubscribed ? (
-                <button
-                  type="button"
-                  onClick={() => subscribePush('customer', order.id)}
-                  disabled={pushLoading}
-                  className="clay-btn clay-gold px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shrink-0 shadow-sm cursor-pointer disabled:opacity-50"
-                >
-                  <Bell size={15} />
-                  <span>{pushLoading ? 'Enabling…' : 'Notify me when my order is ready'}</span>
-                </button>
-              ) : (
-                <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-100/70 border border-emerald-300 text-emerald-800 text-xs font-bold shrink-0">
-                  <CheckCircle size={14} className="text-emerald-600" />
-                  <span>Alerts Active</span>
-                </div>
-              )}
+              <div className="shrink-0">
+                {isIosNonStandalone ? (
+                  <p className="text-[11px] sm:text-xs text-amber-900 font-medium m-0 bg-amber-100/80 border border-amber-200 px-3 py-2 rounded-xl max-w-xs">
+                    Tap Share, then Add to Home Screen, open the Dood Cafe icon, then tap Notify me.
+                  </p>
+                ) : !isSupported || !isPushAvailable ? (
+                  <span className="inline-flex items-center text-xs font-semibold text-stone-500 bg-stone-100 border border-stone-200 px-3 py-1.5 rounded-xl">
+                    Push alerts unavailable
+                  </span>
+                ) : pushStatus === 'blocked' ? (
+                  <span className="inline-flex items-center text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 px-3 py-1.5 rounded-xl">
+                    Allow notifications in browser settings
+                  </span>
+                ) : pushStatus === 'on' || isSubscribed ? (
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-100/70 border border-emerald-300 text-emerald-800 text-xs font-bold">
+                    <CheckCircle size={14} className="text-emerald-600" />
+                    <span>Alerts on</span>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => subscribePush('customer', order.id)}
+                    disabled={pushLoading}
+                    className="clay-btn clay-gold px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-sm cursor-pointer disabled:opacity-50"
+                  >
+                    <Bell size={15} />
+                    <span>{pushLoading ? 'Enabling…' : 'Notify me when my order is ready'}</span>
+                  </button>
+                )}
+              </div>
             </div>
           )}
 

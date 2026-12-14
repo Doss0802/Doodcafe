@@ -241,12 +241,11 @@ const getMyOrders = async (req, res, next) => {
       offset,
     });
 
-    // Normalize status and sequential order numbers for history display
+    // Normalize sequential order numbers for history display while preserving actual status
     const normalizedOrders = orders.map((o, idx) => {
       const plain = o.toJSON();
       const computedNumber = plain.orderNumber || (total - (offset + idx));
-      const status = (plain.orderType === 'takeaway' && plain.status !== 'cancelled') ? 'delivered' : plain.status;
-      return { ...plain, orderNumber: computedNumber, status };
+      return { ...plain, orderNumber: computedNumber };
     });
 
     return ApiResponse.success(res, {
@@ -280,10 +279,6 @@ const getOrderById = async (req, res, next) => {
     }
 
     const plain = order.toJSON();
-
-    if (plain.orderType === 'takeaway' && plain.status !== 'cancelled') {
-      plain.status = 'delivered';
-    }
 
     if (!plain.orderNumber) {
       const earlierOrdersCount = await Order.count({

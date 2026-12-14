@@ -73,11 +73,11 @@ export function useStaffOrderStream({
 
       // Optimistically update local list
       setOrders((prev) =>
-        prev.map((ord) => (ord.id === orderId ? { ...ord, status: newStatus } : ord))
+        prev.map((ord) => ((ord.id || ord._id) === orderId ? { ...ord, status: newStatus } : ord))
       );
 
       if (onStatusUpdateRef.current) {
-        onStatusUpdateRef.current(orderId, newStatus);
+        onStatusUpdateRef.current({ id: orderId, orderId, status: newStatus });
       }
     } catch (err) {
       console.error('[useStaffOrderStream] Status update failed:', err);
@@ -87,20 +87,21 @@ export function useStaffOrderStream({
     }
   }, []);
 
-  // Socket Connection and Event Subscription
+  // Socket Connection, Event Subscription, and 10s Fallback Polling
   useEffect(() => {
     fetchOrders(false);
 
-    connectAdminSocket({
+    const cleanupSocket = connectAdminSocket({
       onConnectChange: (connected) => {
         setIsSocketConnected(connected);
       },
       onNewOrder: (freshOrder) => {
         if (!freshOrder) return;
+        const freshId = freshOrder.id || freshOrder._id;
         setOrders((prev) => {
-          const exists = prev.some((o) => o.id === freshOrder.id);
+          const exists = freshId && prev.some((o) => (o.id || o._id) === freshId);
           if (exists) {
-            return prev.map((o) => (o.id === freshOrder.id ? { ...o, ...freshOrder } : o));
+            return prev.map((o) => ((o.id || o._id) === freshId ? { ...o, ...freshOrder } : o));
           }
           return [freshOrder, ...prev];
         });
@@ -110,11 +111,15 @@ export function useStaffOrderStream({
       },
       onStatusUpdate: (updatedPayload) => {
         if (!updatedPayload) return;
-        const updatedId = updatedPayload.orderId || updatedPayload.id;
+        const updatedId = updatedPayload.orderId || updatedPayload.id || updatedPayload._id;
         const updatedStatus = updatedPayload.status;
 
         setOrders((prev) =>
-          prev.map((ord) => (ord.id === updatedId ? { ...ord, status: updatedStatus, ...updatedPayload } : ord))
+          prev.map((ord) =>
+            (ord.id || ord._id) === updatedId
+              ? { ...ord, status: updatedStatus, ...updatedPayload }
+              : ord
+          )
         );
         if (onStatusUpdateRef.current) {
           onStatusUpdateRef.current(updatedPayload);
@@ -122,8 +127,25 @@ export function useStaffOrderStream({
       },
     });
 
+    // 10s fallback poll while visible + immediate refresh on visibility/focus/online
+    const pollIfVisible = () => {
+      if (!document.hidden) fetchOrders(true);
+    };
+    const interval = setInterval(pollIfVisible, 10000);
+    const handleVisibilityChange = () => {
+      if (!document.hidden) fetchOrders(true);
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('focus', pollIfVisible);
+    window.addEventListener('online', pollIfVisible);
+
     return () => {
-      // Retain socket connection if other views need it, or disconnectAdminSocket if unmounting
+      if (typeof cleanupSocket === 'function') cleanupSocket();
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('focus', pollIfVisible);
+      window.removeEventListener('online', pollIfVisible);
     };
   }, [fetchOrders]);
 

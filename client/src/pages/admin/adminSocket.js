@@ -33,35 +33,43 @@ export const connectAdminSocket = ({ onNewOrder, onStatusUpdate, onConnectChange
     });
   } else if (token && socket.auth) {
     socket.auth.token = token;
+    if (!socket.connected) {
+      socket.connect();
+    }
   }
 
-  socket.off('connect');
-  socket.off('disconnect');
-  socket.off('connect_error');
-  socket.off('new-order');
-  socket.off('newOrderNotification');
-  socket.off('order-status-updated');
-
-  socket.on('connect', () => {
+  const handleConnect = () => {
     socket.emit('join-admin');
     if (onConnectChange) onConnectChange(true);
-  });
+  };
 
-  socket.on('disconnect', () => {
+  const handleDisconnect = () => {
     if (onConnectChange) onConnectChange(false);
-  });
+  };
 
-  socket.on('connect_error', () => {
+  const handleConnectError = () => {
     if (onConnectChange) onConnectChange(false);
-  });
+  };
+
+  const handleNewOrder = (order) => {
+    if (onNewOrder) onNewOrder(order);
+  };
+
+  const handleStatusUpdate = (order) => {
+    if (onStatusUpdate) onStatusUpdate(order);
+  };
+
+  socket.on('connect', handleConnect);
+  socket.on('disconnect', handleDisconnect);
+  socket.on('connect_error', handleConnectError);
 
   if (onNewOrder) {
-    socket.on('newOrderNotification', onNewOrder);
-    socket.on('new-order', onNewOrder);
+    socket.on('newOrderNotification', handleNewOrder);
+    socket.on('new-order', handleNewOrder);
   }
 
   if (onStatusUpdate) {
-    socket.on('order-status-updated', onStatusUpdate);
+    socket.on('order-status-updated', handleStatusUpdate);
   }
 
   if (socket.connected) {
@@ -69,7 +77,15 @@ export const connectAdminSocket = ({ onNewOrder, onStatusUpdate, onConnectChange
     if (onConnectChange) onConnectChange(true);
   }
 
-  return socket;
+  return () => {
+    if (!socket) return;
+    socket.off('connect', handleConnect);
+    socket.off('disconnect', handleDisconnect);
+    socket.off('connect_error', handleConnectError);
+    socket.off('newOrderNotification', handleNewOrder);
+    socket.off('new-order', handleNewOrder);
+    socket.off('order-status-updated', handleStatusUpdate);
+  };
 };
 
 export const disconnectAdminSocket = () => {

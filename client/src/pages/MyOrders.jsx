@@ -10,15 +10,17 @@ import axiosInstance from '../api/axiosInstance';
 import Bill from '../components/Bill';
 import { printBillOrder } from '../utils/printBill';
 import useOrderBell from '../hooks/useOrderBell';
+import { CUSTOMER_ORDER_POLL_INTERVAL_MS } from '../config/notificationConfig';
 
 /* ── Status config ─────────────────────────────────────────── */
 const STATUS_META = {
-  pending:   { color: '#059669', bg: '#ECFDF5', label: 'Order Placed' },
-  confirmed: { color: '#059669', bg: '#ECFDF5', label: 'Order Placed' },
-  preparing: { color: '#F59E0B', bg: '#FFFBEB', label: 'Preparing' },
-  ready:     { color: '#10B981', bg: '#ECFDF5', label: 'Ready for Pickup' },
-  delivered: { color: '#059669', bg: '#ECFDF5', label: 'Order Placed' },
-  cancelled: { color: '#EF4444', bg: '#FEF2F2', label: 'Cancelled' },
+  pending:     { color: '#059669', bg: '#ECFDF5', label: 'Order Placed' },
+  confirmed:   { color: '#059669', bg: '#ECFDF5', label: 'Order Placed' },
+  preparing:   { color: '#F59E0B', bg: '#FFFBEB', label: 'Preparing' },
+  ready:       { color: '#10B981', bg: '#ECFDF5', label: 'Ready for Pickup' },
+  delivered:   { color: '#059669', bg: '#ECFDF5', label: 'Completed' },
+  handed_over: { color: '#059669', bg: '#ECFDF5', label: 'Completed' },
+  cancelled:   { color: '#EF4444', bg: '#FEF2F2', label: 'Cancelled' },
 };
 
 const ORDER_TYPE_ICON = { takeaway: '🛍️', delivery: '🛵' };
@@ -212,8 +214,19 @@ export default function MyOrders() {
   const navigate = useNavigate();
   const page = parseInt(searchParams.get('page') || '1');
 
-  // Customer order completion bell notifications
-  useOrderBell(orders);
+  // Customer order completion bell notifications (Socket.io instant + 10s polling fallback)
+  const { SoundBanner } = useOrderBell(orders, {
+    onOrderUpdate: (updatedOrder) => {
+      if (!updatedOrder) return;
+      const targetId = String(updatedOrder.id || updatedOrder._id || updatedOrder.orderId || '');
+      if (!targetId) return;
+      setOrders((prev) =>
+        prev.map((o) =>
+          String(o.id || o._id) === targetId ? { ...o, ...updatedOrder } : o
+        )
+      );
+    },
+  });
 
   const fetchOrders = useCallback(async () => {
     setLoading(true);
@@ -255,14 +268,16 @@ export default function MyOrders() {
       );
   }, [fetchOrders]);
 
-  // Light polling every 10 seconds for customer's own active orders only while page is open
+  const hasActiveOrders = orders.some(
+    (o) => o && !['delivered', 'handed_over', 'cancelled'].includes(o.status)
+  );
+
+  // Poll every 10s while visible (pause when hidden) + immediate check on visibilitychange/focus/online
   useEffect(() => {
-    const hasActiveOrders = orders.some(
-      (o) => o && !['delivered', 'handed_over', 'cancelled'].includes(o.status)
-    );
     if (!hasActiveOrders) return;
 
-    const interval = setInterval(async () => {
+    const pollOrders = async () => {
+      if (document.hidden) return;
       try {
         let res;
         try {
@@ -275,10 +290,25 @@ export default function MyOrders() {
           setOrders(data.data);
         }
       } catch (_) {}
-    }, 10000);
+    };
 
-    return () => clearInterval(interval);
-  }, [orders, page]);
+    const interval = setInterval(pollOrders, CUSTOMER_ORDER_POLL_INTERVAL_MS);
+
+    const handleVisibilityChange = () => {
+      if (!document.hidden) pollOrders();
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('focus', pollOrders);
+    window.addEventListener('online', pollOrders);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('focus', pollOrders);
+      window.removeEventListener('online', pollOrders);
+    };
+  }, [hasActiveOrders, page]);
 
   return (
     <main className="mo-page">
@@ -304,6 +334,8 @@ export default function MyOrders() {
           </div>
           <p className="mo-page-sub">Track your orders and view past receipts</p>
         </div>
+
+        <SoundBanner />
 
         {/* Body */}
         {loading ? (
