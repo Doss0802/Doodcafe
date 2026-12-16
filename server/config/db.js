@@ -21,6 +21,12 @@ const connectDB = async () => {
       // orders table may not exist yet on a fresh DB — sync() will create it below
     }
 
+    try {
+      await sequelize.query('ALTER TABLE "users" ALTER COLUMN "refreshToken" TYPE TEXT;');
+    } catch (_) {
+      // users table may not exist yet on a fresh DB — sync() will create it below
+    }
+
     // ── Step 2: Synchronize models (creates tables / columns that don't exist).
     //   alter:false is safe — it never drops columns or data.
     await sequelize.sync({ alter: false });
