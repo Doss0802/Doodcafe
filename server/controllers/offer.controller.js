@@ -6,6 +6,8 @@ const Offer = require('../models/Offer');
 const OfferImage = require('../models/OfferImage');
 const User = require('../models/User');
 const ApiResponse = require('../utils/ApiResponse');
+const { emitNewOffer, emitOffersUpdated } = require('../admin/admin.socket');
+const { sendToRoles } = require('../services/push');
 const {
   formatOfferImageUrl,
   normalizeOfferImageUrl,
@@ -244,14 +246,33 @@ const createOffer = async (req, res, next) => {
       });
     }
 
+    const responseOffer = {
+      ...offer.toJSON(),
+      imageUrl: formatOfferImageUrl(offer.imageUrl, req),
+      status: computeStatus(offer),
+    };
+
+    if (responseOffer.status === 'live') {
+      try {
+        emitNewOffer(responseOffer);
+        const targetRoute = responseOffer.offerType === 'dine-in' ? '/offers/dinein' : '/offers/delivery';
+        sendToRoles(['customer'], {
+          title: 'Dood Cafe — New Offer!',
+          body: responseOffer.title + (responseOffer.description ? ` · ${responseOffer.description.slice(0, 80)}` : ''),
+          icon: '/cafe_logo.png',
+          badge: '/cafe_logo.png',
+          tag: `offer-${responseOffer.id}`,
+          data: { url: targetRoute },
+          orderId: responseOffer.id,
+          kind: 'new_offer',
+        }).catch(() => {});
+      } catch (_) {}
+    }
+
     return ApiResponse.success(res, {
       statusCode: 201,
       message: 'Offer created successfully',
-      data: {
-        ...offer.toJSON(),
-        imageUrl: formatOfferImageUrl(offer.imageUrl, req),
-        status: computeStatus(offer),
-      },
+      data: responseOffer,
     });
   } catch (error) {
     // If a new image was uploaded for this request, clean it up on failure
@@ -332,14 +353,20 @@ const updateOffer = async (req, res, next) => {
       await deleteOfferImage(oldImageUrl);
     }
 
+    const responseOffer = {
+      ...offer.toJSON(),
+      imageUrl: formatOfferImageUrl(offer.imageUrl, req),
+      status: computeStatus(offer),
+    };
+
+    try {
+      emitOffersUpdated({ action: 'updated', offer: responseOffer });
+    } catch (_) {}
+
     return ApiResponse.success(res, {
       statusCode: 200,
       message: 'Offer updated successfully',
-      data: {
-        ...offer.toJSON(),
-        imageUrl: formatOfferImageUrl(offer.imageUrl, req),
-        status: computeStatus(offer),
-      },
+      data: responseOffer,
     });
   } catch (error) {
     if (req.file) {
@@ -382,6 +409,10 @@ const removeOffer = async (req, res, next) => {
     if (oldImageUrl) {
       await deleteOfferImage(oldImageUrl);
     }
+
+    try {
+      emitOffersUpdated({ action: 'removed', id });
+    } catch (_) {}
 
     return ApiResponse.success(res, {
       statusCode: 200,

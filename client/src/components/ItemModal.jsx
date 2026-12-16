@@ -1,6 +1,6 @@
 import { X, Plus, Minus, Leaf, Star, Clock, ShoppingBag, Check } from 'lucide-react';
 import { useState } from 'react';
-import useCartStore from '../store/cartStore';
+import useCartStore, { getItemId } from '../store/cartStore';
 import { getItemImage } from '../utils/imageMapper';
 import { resolveImageUrl } from '../utils/resolveImageUrl';
 import { flyToCart } from '../utils/flyToCart';
@@ -16,8 +16,16 @@ export default function ItemModal({ item, onClose, showPrice = true }) {
   const resolvedImageSrc = resolveImageUrl(rawImage);
 
   const handleAddToCart = (e) => {
+    const resolvedId = getItemId(item);
+    if (!resolvedId) return;
+    const normalizedItem = {
+      ...item,
+      _id: resolvedId,
+      id: resolvedId,
+      menuItemId: resolvedId,
+    };
     for (let i = 0; i < quantity; i++) {
-      addItem(item);
+      addItem(normalizedItem);
     }
 
     const modalImg = document.querySelector('.modal-img');

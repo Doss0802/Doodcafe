@@ -78,9 +78,9 @@ const useAuthStore = create(
             rebindPushSubscriptionSilently(resolvedRole);
           }
         } catch (err) {
-          // Only invalidate session on explicit 401 — ignore transient errors
-          // so a network blip doesn't silently log the user out.
-          if (err?.response?.status === 401) {
+          // Invalidate session on explicit 401 or 403 (e.g., 7-day refresh token expired) — ignore transient network errors
+          const status = err?.response?.status;
+          if (status === 401 || status === 403) {
             await unsubscribePushSilently();
             localStorage.removeItem('accessToken');
             set({ user: null, accessToken: null, isAuthenticated: false });
@@ -114,4 +114,17 @@ const useAuthStore = create(
 );
 
 export default useAuthStore;
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('doodcafe:token-refreshed', (e) => {
+    const newToken = e?.detail;
+    if (newToken) {
+      useAuthStore.setState({ accessToken: newToken });
+    }
+  });
+
+  window.addEventListener('doodcafe:auth-expired', () => {
+    useAuthStore.setState({ user: null, accessToken: null, isAuthenticated: false });
+  });
+}
 

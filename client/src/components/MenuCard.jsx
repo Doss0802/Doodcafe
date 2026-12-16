@@ -18,7 +18,7 @@ export default function MenuCard({ item, onItemClick, showPrice = true }) {
   const handleAdd = (e) => {
     e.stopPropagation();
     if (!itemId) return;
-    addItem(item);
+    addItem({ ...item, _id: itemId, id: itemId, menuItemId: itemId });
 
     // Trigger visual flying cart animation
     const cardEl = e.currentTarget.closest('.menu-card');

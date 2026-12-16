@@ -30,39 +30,43 @@ const generateAccessToken = (user, tokenVersion = 0, role = 'customer') => {
   );
 };
 
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+
 /**
- * Generate Refresh Token with 7-day lifetime and token versioning payload
+ * Generate Refresh Token with strict 7-day lifetime (or remaining lifetime from sessionExpiresAt)
  */
-const generateRefreshToken = (user, tokenVersion = 0, role = 'customer') => {
+const generateRefreshToken = (user, tokenVersion = 0, role = 'customer', options = {}) => {
+  const sessionExpiresAt = options.sessionExpiresAt || (Date.now() + SEVEN_DAYS_MS);
   let payload;
   if (user && typeof user === 'object' && !Array.isArray(user)) {
     payload = {
       id: user.id,
       role: user.role || 'customer',
       tokenVersion: user.tokenVersion !== undefined ? user.tokenVersion : tokenVersion,
+      sessionExpiresAt,
     };
   } else {
-    payload = { id: user, role, tokenVersion };
+    payload = { id: user, role, tokenVersion, sessionExpiresAt };
   }
 
   return jwt.sign(
     payload,
     process.env.JWT_REFRESH_SECRET,
-    { expiresIn: process.env.JWT_REFRESH_EXPIRES || '7d' }
+    { expiresIn: options.expiresIn || process.env.JWT_REFRESH_EXPIRES || '7d' }
   );
 };
 
 /**
- * Set Refresh Token in secure HttpOnly cookie
+ * Set Refresh Token in secure HttpOnly cookie (cross-site compatible on Render)
  */
-const setRefreshCookie = (res, token) => {
+const setRefreshCookie = (res, token, maxAge = SEVEN_DAYS_MS) => {
   const isProduction = process.env.NODE_ENV === 'production';
   res.cookie('refreshToken', token, {
     httpOnly: true,
     secure: isProduction,
-    sameSite: isProduction ? 'strict' : 'lax',
-    path: '/api/v1/auth/refresh',
-    maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+    sameSite: isProduction ? 'none' : 'lax',
+    path: '/',
+    maxAge: Math.max(0, maxAge),
   });
 };
 
@@ -74,12 +78,13 @@ const clearRefreshCookie = (res) => {
   res.clearCookie('refreshToken', {
     httpOnly: true,
     secure: isProduction,
-    sameSite: isProduction ? 'strict' : 'lax',
-    path: '/api/v1/auth/refresh',
+    sameSite: isProduction ? 'none' : 'lax',
+    path: '/',
   });
 };
 
 module.exports = {
+  SEVEN_DAYS_MS,
   generateAccessToken,
   generateRefreshToken,
   setRefreshCookie,

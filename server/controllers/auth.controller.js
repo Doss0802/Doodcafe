@@ -5,6 +5,7 @@ const User = require('../models/User');
 const ApiResponse = require('../utils/ApiResponse');
 const AppError = require('../utils/AppError');
 const {
+  SEVEN_DAYS_MS,
   generateAccessToken,
   generateRefreshToken,
   setRefreshCookie,
@@ -51,13 +52,17 @@ const register = async (req, res, next) => {
       newUser.role = 'admin';
     }
 
+    const sessionExpiresAt = Date.now() + SEVEN_DAYS_MS;
     const accessToken  = generateAccessToken(newUser);
-    const refreshToken = generateRefreshToken(newUser);
+    const refreshToken = generateRefreshToken(newUser, newUser.tokenVersion, newUser.role, {
+      sessionExpiresAt,
+      expiresIn: '7d',
+    });
 
     newUser.refreshToken = refreshToken;
     await newUser.save();
 
-    setRefreshCookie(res, refreshToken);
+    setRefreshCookie(res, refreshToken, SEVEN_DAYS_MS);
 
     return ApiResponse.success(res, {
       statusCode: 201,
@@ -128,13 +133,17 @@ const login = async (req, res, next) => {
       await user.resetFailedLogin();
     }
 
+    const sessionExpiresAt = Date.now() + SEVEN_DAYS_MS;
     const accessToken  = generateAccessToken(user);
-    const refreshToken = generateRefreshToken(user);
+    const refreshToken = generateRefreshToken(user, user.tokenVersion, user.role, {
+      sessionExpiresAt,
+      expiresIn: '7d',
+    });
 
     user.refreshToken = refreshToken;
     await user.save();
 
-    setRefreshCookie(res, refreshToken);
+    setRefreshCookie(res, refreshToken, SEVEN_DAYS_MS);
 
     return ApiResponse.success(res, {
       statusCode: 200,
@@ -179,13 +188,30 @@ const refreshToken = async (req, res, next) => {
       });
     }
 
+    // Strict 7-day fixed deadline from initial login
+    const sessionExpiresAt = decoded.sessionExpiresAt || (decoded.exp ? decoded.exp * 1000 : Date.now());
+    const remainingMs = sessionExpiresAt - Date.now();
+    if (remainingMs <= 0) {
+      user.refreshToken = null;
+      await user.save();
+      clearRefreshCookie(res);
+      return ApiResponse.error(res, {
+        statusCode: 403,
+        message: 'Session expired after 7 days. Please log in again.',
+      });
+    }
+
+    const remainingSeconds = Math.max(1, Math.floor(remainingMs / 1000));
     const newAccessToken  = generateAccessToken(user);
-    const newRefreshToken = generateRefreshToken(user);
+    const newRefreshToken = generateRefreshToken(user, user.tokenVersion, user.role, {
+      sessionExpiresAt,
+      expiresIn: remainingSeconds,
+    });
 
     user.refreshToken = newRefreshToken;
     await user.save();
 
-    setRefreshCookie(res, newRefreshToken);
+    setRefreshCookie(res, newRefreshToken, remainingMs);
 
     return ApiResponse.success(res, {
       statusCode: 200,

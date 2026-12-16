@@ -83,6 +83,9 @@ axiosInstance.interceptors.response.use(
         );
         const newToken = data.accessToken || data.data?.accessToken;
         localStorage.setItem('accessToken', newToken);
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('doodcafe:token-refreshed', { detail: newToken }));
+        }
         processQueue(null, newToken);
         originalRequest.headers.Authorization = `Bearer ${newToken}`;
         return axiosInstance(originalRequest);
@@ -100,6 +103,9 @@ axiosInstance.interceptors.response.use(
           }
         } catch (_) {}
         localStorage.removeItem('accessToken');
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new Event('doodcafe:auth-expired'));
+        }
         // Only redirect to login if user was attempting a protected operation
         if (
           originalRequest.url?.includes('/orders') ||

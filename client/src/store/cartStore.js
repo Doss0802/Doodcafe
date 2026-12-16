@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { persist, createJSONStorage } from 'zustand/middleware';
 
 /**
  * Extracts a normalized, non-empty string ID from an item or ID parameter.
@@ -32,6 +32,7 @@ export const sanitizeCartItems = (rawItems) => {
         _id: id,
         id: id,
         menuItemId: id,
+        price: Number(item.price) || 0,
         quantity: Math.max(1, parseInt(item.quantity, 10) || 1),
       };
     });
@@ -125,6 +126,7 @@ const useCartStore = create(
     }),
     {
       name: 'doodcafe-cart',
+      storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({
         items: state.items,
         orderType: state.orderType,
@@ -135,6 +137,12 @@ const useCartStore = create(
         ...currentState,
         ...persistedState,
         items: sanitizeCartItems(persistedState?.items),
+        orderType: persistedState?.orderType || currentState.orderType,
+        paymentMode: persistedState?.paymentMode || currentState.paymentMode,
+        specialInstructions:
+          typeof persistedState?.specialInstructions === 'string'
+            ? persistedState.specialInstructions
+            : currentState.specialInstructions,
       }),
     }
   )

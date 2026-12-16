@@ -5,6 +5,7 @@ import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import CartDrawer from './components/CartDrawer';
 import ContactWidget from './components/ContactWidget';
+import NewOfferPopup from './components/NewOfferPopup';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { PublicOnlyRoute } from './components/PublicOnlyRoute';
 import useAuthStore from './store/authStore';
@@ -77,6 +78,7 @@ function App() {
           </Routes>
         </div>
         <ContactWidget />
+        <NewOfferPopup />
         <Footer />
       </div>
       <Toaster

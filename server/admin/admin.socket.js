@@ -104,6 +104,9 @@ const initAdminSocket = (io) => {
     });
   });
 
+  // Public read-only namespace for real-time offers (logged-in users & guests)
+  io.of('/offers');
+
   return io;
 };
 
@@ -135,11 +138,29 @@ const emitOrderStatusUpdate = (order) => {
   }
 };
 
+/**
+ * Broadcast newly created live offer to all connected visitors (logged-in & guests).
+ */
+const emitNewOffer = (offer) => {
+  if (!ioInstance || !offer) return;
+  ioInstance.of('/offers').emit('new-offer', offer);
+};
+
+/**
+ * Broadcast offer updates/removals so all visitors refresh live offer lists immediately.
+ */
+const emitOffersUpdated = (payload = {}) => {
+  if (!ioInstance) return;
+  ioInstance.of('/offers').emit('offers-updated', payload);
+};
+
 const getIo = () => ioInstance;
 
 module.exports = {
   initAdminSocket,
   emitNewOrder,
   emitOrderStatusUpdate,
+  emitNewOffer,
+  emitOffersUpdated,
   getIo,
 };

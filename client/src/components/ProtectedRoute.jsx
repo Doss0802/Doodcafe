@@ -34,11 +34,10 @@ function isStructurallyValidJwt(token) {
   const parts = token.split('.');
   if (parts.length !== 3) return false;
   try {
-    // Attempt to parse the payload to catch obvious garbage strings
+    // Attempt to parse the payload to catch obvious garbage strings;
+    // do not reject short-lived accessToken expiration here so axiosInstance can silently refresh via 7-day cookie.
     const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
-    // Reject if payload has no subject/id field or is already expired
-    if (!payload) return false;
-    if (payload.exp && payload.exp * 1000 < Date.now()) return false;
+    if (!payload || (!payload.id && !payload.sub)) return false;
     return true;
   } catch {
     return false;
