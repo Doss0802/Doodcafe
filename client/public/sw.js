@@ -22,7 +22,7 @@ self.addEventListener('push', (event) => {
   const orderId = data.orderId || data.id || '';
   const orderType = data.orderType || '';
   const kind = data.kind || 'alert';
-  const tag = (orderId ? `${orderId}-${kind}` : data.tag) || 'doodcafe-order-alert';
+  const tag = data.tag || (orderId ? `${orderId}-${kind}` : 'doodcafe-order-alert');
   const url = data.url || (data.data && data.data.url) || '/';
 
   const options = {
@@ -57,7 +57,8 @@ self.addEventListener('push', (event) => {
           url,
         });
       });
-    });
+    })
+    .catch(() => {});
 
   event.waitUntil(Promise.all([showNotificationPromise, broadcastPromise]));
 });

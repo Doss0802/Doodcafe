@@ -173,7 +173,8 @@ const notifyStaffNewOrder = async (order) => {
 
 /**
  * Helper to notify customer when order becomes ready or is completed.
- * Fires once per order across ready -> delivered/handed_over transitions.
+ * Allows separate pushes for 'ready' and final completion ('delivered' / 'handed_over'),
+ * while preventing duplicate pushes for the same status or delivered<->handed_over.
  */
 const notifyCustomerOrderCompleted = async (order, previousStatus = null) => {
   if (!order) return;
@@ -181,41 +182,47 @@ const notifyCustomerOrderCompleted = async (order, previousStatus = null) => {
   const oldStatus = String(previousStatus || '').trim().toLowerCase();
 
   const notifiableStatuses = ['ready', 'delivered', 'handed_over'];
-  const isReadyOrCompleted = notifiableStatuses.includes(newStatus);
-  const wasAlreadyNotified = notifiableStatuses.includes(oldStatus);
+  const completedStatuses = ['delivered', 'handed_over'];
+  const isNotifiable = notifiableStatuses.includes(newStatus);
+  const alreadyCompleted =
+    completedStatuses.includes(oldStatus) && completedStatuses.includes(newStatus);
 
-  if (!isReadyOrCompleted || oldStatus === newStatus || (previousStatus && wasAlreadyNotified)) {
+  if (!isNotifiable || oldStatus === newStatus || (previousStatus && alreadyCompleted)) {
     return;
   }
 
   try {
     const orderNum = order.billNumber || (order.orderNumber ? `ORD-${order.orderNumber}` : 'ORD');
     const rawType = (order.orderType || '').toLowerCase();
-    let body = `Order ${orderNum} is ready!`;
+    let body = `Order ${orderNum} is ready for pickup!`;
     if (newStatus === 'ready') {
       body =
         rawType === 'takeaway'
-          ? `Order ${orderNum} is ready, please collect it at the counter.`
-          : `Order ${orderNum} is ready!`;
+          ? `Order ${orderNum} is ready for pickup at the counter!`
+          : `Order ${orderNum} is ready for pickup!`;
     } else if (rawType === 'takeaway') {
-      body = `Order ${orderNum} is ready, please collect it at the counter.`;
+      body = `Order ${orderNum} has been handed over. Thank you!`;
     } else if (rawType === 'delivery') {
-      body = `Order ${orderNum} has been completed.`;
+      body = `Order ${orderNum} has been completed!`;
     } else if (rawType === 'dine-in') {
-      body = `Order ${orderNum} is ready.`;
+      body = `Order ${orderNum} has been completed!`;
+    } else {
+      body = `Order ${orderNum} has been completed!`;
     }
 
+    const phase = newStatus === 'ready' ? 'ready' : 'completed';
+    const orderKey = order.id || order.orderNumber;
     const payload = {
       title: newStatus === 'ready' ? 'Dood Cafe — Order Ready' : 'Dood Cafe — Order Completed',
       body,
       icon: '/cafe_logo.png',
       badge: '/cafe_logo.png',
-      tag: `${order.id || order.orderNumber}-completed`,
+      tag: `${orderKey}-${phase}`,
       data: {
-        url: `/orders/${order.id || order.orderNumber}`,
+        url: `/orders/${orderKey}`,
       },
-      orderId: order.id || order.orderNumber,
-      kind: 'completed',
+      orderId: orderKey,
+      kind: phase,
     };
 
     await sendToUser(order.userId, payload, order.id);

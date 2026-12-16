@@ -64,7 +64,7 @@ export async function unsubscribePushSilently() {
  * Only runs when Notification.permission === 'granted' and a subscription already exists.
  * Never requests notification permission outside a user tap.
  */
-export async function rebindPushSubscriptionSilently(role = 'customer') {
+export async function rebindPushSubscriptionSilently(role = 'customer', orderId = null) {
   try {
     if (
       typeof window === 'undefined' ||
@@ -85,7 +85,7 @@ export async function rebindPushSubscriptionSilently(role = 'customer') {
     await axiosInstance.post('/push/subscribe', {
       subscription: sub.toJSON(),
       role: role || 'customer',
-      orderId: null,
+      orderId: orderId ? String(orderId) : null,
     });
   } catch (_) {
     // Non-fatal silent rebind

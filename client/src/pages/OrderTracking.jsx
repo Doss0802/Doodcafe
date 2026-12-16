@@ -5,7 +5,7 @@ import axiosInstance from '../api/axiosInstance';
 import Bill from '../components/Bill';
 import { printBillOrder } from '../utils/printBill';
 import useOrderBell from '../hooks/useOrderBell';
-import { usePushSubscription } from '../hooks/usePushSubscription';
+import { usePushSubscription, rebindPushSubscriptionSilently } from '../hooks/usePushSubscription';
 import { CUSTOMER_ORDER_POLL_INTERVAL_MS } from '../config/notificationConfig';
 
 const STATUS_STEPS = [
@@ -50,6 +50,17 @@ export default function OrderTracking() {
   useEffect(() => {
     orderStatusRef.current = order?.status || null;
   }, [order?.status]);
+
+  // Silently re-sync existing push subscription with active order.id + userId
+  useEffect(() => {
+    if (
+      order?.id &&
+      isSubscribed &&
+      !['delivered', 'handed_over', 'cancelled'].includes(order.status)
+    ) {
+      rebindPushSubscriptionSilently('customer', order.id);
+    }
+  }, [order?.id, order?.status, isSubscribed]);
 
   useEffect(() => {
     isMountedRef.current = true;

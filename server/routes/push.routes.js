@@ -24,8 +24,15 @@ const optionalAuth = async (req, res, next) => {
         req.user = user;
       }
     }
-  } catch (_) {
-    // Guest or expired token; proceed gracefully
+  } catch (err) {
+    // If client sent an expired access token, return 401 so axiosInstance refreshes and retries with real userId
+    if (err?.name === 'TokenExpiredError') {
+      return ApiResponse.error(res, {
+        statusCode: 401,
+        message: 'Access token expired',
+      });
+    }
+    // Guest or non-expired invalid token; proceed gracefully
   }
   next();
 };

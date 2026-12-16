@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback, useRef } from 'react';
 import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import {
   ChevronDown, ChevronUp, ExternalLink,
-  ShoppingBag, ArrowRight, UserCircle2, Download, Printer
+  ShoppingBag, ArrowRight, UserCircle2, Download, Printer, Bell, CheckCircle
 } from 'lucide-react';
 import { toPng } from 'html-to-image';
 import toast from 'react-hot-toast';
@@ -10,6 +10,7 @@ import axiosInstance from '../api/axiosInstance';
 import Bill from '../components/Bill';
 import { printBillOrder } from '../utils/printBill';
 import useOrderBell from '../hooks/useOrderBell';
+import { usePushSubscription, rebindPushSubscriptionSilently } from '../hooks/usePushSubscription';
 import { CUSTOMER_ORDER_POLL_INTERVAL_MS } from '../config/notificationConfig';
 
 /* ── Status config ─────────────────────────────────────────── */
@@ -268,9 +269,27 @@ export default function MyOrders() {
       );
   }, [fetchOrders]);
 
-  const hasActiveOrders = orders.some(
+  const activeOrder = orders.find(
     (o) => o && !['delivered', 'handed_over', 'cancelled'].includes(o.status)
   );
+  const hasActiveOrders = Boolean(activeOrder);
+  const activeOrderId = activeOrder ? activeOrder.id || activeOrder._id || null : null;
+
+  const {
+    isSupported: isPushSupported,
+    isIosNonStandalone,
+    isPushAvailable,
+    isSubscribed: isPushSubscribed,
+    status: pushStatus,
+    loading: pushLoading,
+    subscribe: subscribePush,
+  } = usePushSubscription({ defaultRole: 'customer' });
+
+  useEffect(() => {
+    if (activeOrderId && isPushSubscribed) {
+      rebindPushSubscriptionSilently('customer', activeOrderId);
+    }
+  }, [activeOrderId, isPushSubscribed]);
 
   // Poll every 10s while visible (pause when hidden) + immediate check on visibilitychange/focus/online
   useEffect(() => {
@@ -336,6 +355,40 @@ export default function MyOrders() {
         </div>
 
         <SoundBanner />
+
+        {hasActiveOrders && (
+          <div className="my-3 p-3 rounded-2xl border border-amber-200 bg-amber-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <p className="text-xs text-stone-700 m-0">
+              Get an alert even when your phone is locked or the app is closed.
+            </p>
+            <div className="shrink-0">
+              {isIosNonStandalone ? (
+                <span className="text-[11px] text-amber-900 font-medium">
+                  Tap Share, then Add to Home Screen, open the Dood Cafe icon, then tap Notify me.
+                </span>
+              ) : !isPushSupported || !isPushAvailable ? (
+                <span className="text-xs font-semibold text-stone-500">Push alerts unavailable</span>
+              ) : pushStatus === 'blocked' ? (
+                <span className="text-xs font-semibold text-rose-700">Allow notifications in browser settings</span>
+              ) : pushStatus === 'on' || isPushSubscribed ? (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-emerald-100/80 border border-emerald-300 text-emerald-800 text-xs font-bold">
+                  <CheckCircle size={13} className="text-emerald-600" />
+                  <span>Alerts on</span>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => subscribePush('customer', activeOrderId)}
+                  disabled={pushLoading}
+                  className="clay-btn clay-gold px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <Bell size={14} />
+                  <span>{pushLoading ? 'Enabling…' : 'Notify me when my order is ready'}</span>
+                </button>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Body */}
         {loading ? (
