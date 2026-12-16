@@ -164,7 +164,6 @@ function App() {
         <div className="page-content">
           <Routes>
             {/* Public */}
-            <Route path="/" element={<Home />} />
             <Route path="/menu" element={<Menu />} />
             <Route path="/book-events" element={<BookEvents />} />
             <Route path="/gallery" element={<Gallery />} />
@@ -174,6 +173,7 @@ function App() {
             <Route path="/register" element={<PublicOnlyRoute><Register /></PublicOnlyRoute>} />
 
             {/* Protected */}
+            <Route path="/" element={<ProtectedRoute><Home /></ProtectedRoute>} />
             <Route path="/checkout" element={<ProtectedRoute><Checkout /></ProtectedRoute>} />
             <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
             <Route path="/orders" element={<ProtectedRoute><MyOrders /></ProtectedRoute>} />
