@@ -69,7 +69,7 @@ export default function ServerWakeupLoader({
       </div>
 
       <p className="dood-wakeup-subnote">
-        Waking up our kitchen server ({Math.min(120, Math.floor(elapsedMs / 1000))}s / 120s max)
+        Waking up our kitchen server ({Math.min(Math.round(maxWaitMs / 1000), Math.floor(elapsedMs / 1000))}s / {Math.round(maxWaitMs / 1000)}s max)
       </p>
     </div>
   );

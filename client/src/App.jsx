@@ -11,6 +11,7 @@ import { ProtectedRoute } from './components/ProtectedRoute';
 import { PublicOnlyRoute } from './components/PublicOnlyRoute';
 import useAuthStore from './store/authStore';
 import { useOffersStore } from './hooks/useOffers';
+import axiosInstance from './api/axiosInstance';
 
 import Home from './pages/Home';
 import Menu from './pages/Menu';
@@ -31,12 +32,20 @@ import Gallery from './pages/Gallery';
 
 const COLD_START_THRESHOLD_MS = 1200;
 const MAX_WAKEUP_WAIT_MS = 120000;
+const PREVIEW_LOADER_DURATION_MS = 5000;
 
 function App() {
   const { isAuthenticated, fetchMe } = useAuthStore();
-  const [showWakeupLoader, setShowWakeupLoader] = useState(false);
+  const [showWakeupLoader, setShowWakeupLoader] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return new URLSearchParams(window.location.search).get('previewLoader') === '1';
+  });
   const [wakeupFading, setWakeupFading] = useState(false);
   const [wakeupElapsedMs, setWakeupElapsedMs] = useState(0);
+  const [isPreviewMode] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return new URLSearchParams(window.location.search).get('previewLoader') === '1';
+  });
 
   // On boot, refresh user profile from server so navbar always shows current data
   useEffect(() => {
@@ -46,15 +55,13 @@ function App() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Smart 2-minute backend wake-up monitor (shows Coffee Loader only if >1.2s cold start)
+  // Smart 2-minute backend wake-up monitor (with ?previewLoader=1 5s test override)
   useEffect(() => {
     let active = true;
-    let loaderShown = false;
+    let loaderShown = isPreviewMode;
     let settled = false;
     const startedAt = Date.now();
-    const rawApiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
-    const cleanBase = rawApiUrl.replace(/\/+$/, '').replace(/\/api(\/v1)?\/?$/, '');
-    const healthUrl = `${cleanBase}/api/v1/health`;
+    const effectiveMaxMs = isPreviewMode ? PREVIEW_LOADER_DURATION_MS : MAX_WAKEUP_WAIT_MS;
 
     const dismissLoader = () => {
       if (settled) return;
@@ -72,71 +79,76 @@ function App() {
             setWakeupFading(false);
           }
         }, 420);
-        // Re-sync auth & offers once server finished cold start
-        if (useAuthStore.getState().isAuthenticated) {
-          useAuthStore.getState().fetchMe();
+        if (!isPreviewMode) {
+          if (useAuthStore.getState().isAuthenticated) {
+            useAuthStore.getState().fetchMe();
+          }
+          useOffersStore.getState().fetchOffers();
         }
-        useOffersStore.getState().fetchOffers();
       } else if (active) {
         setShowWakeupLoader(false);
       }
     };
 
-    const coldStartTimer = setTimeout(() => {
-      if (!settled && active) {
-        loaderShown = true;
-        setShowWakeupLoader(true);
-      }
-    }, COLD_START_THRESHOLD_MS);
+    if (isPreviewMode) {
+      loaderShown = true;
+      setShowWakeupLoader(true);
+    }
+
+    const coldStartTimer = !isPreviewMode
+      ? setTimeout(() => {
+          if (!settled && active) {
+            loaderShown = true;
+            setShowWakeupLoader(true);
+          }
+        }, COLD_START_THRESHOLD_MS)
+      : null;
 
     const maxWaitTimer = setTimeout(() => {
       dismissLoader();
-    }, MAX_WAKEUP_WAIT_MS);
+    }, effectiveMaxMs);
 
     const elapsedTimer = setInterval(() => {
       if (!settled && active) {
         setWakeupElapsedMs(Date.now() - startedAt);
       }
-    }, 250);
+    }, 100);
 
     let retryTimer = null;
     const pingHealth = async () => {
-      if (!active || settled) return;
-      const controller = new AbortController();
-      const attemptTimeout = setTimeout(() => controller.abort(), 15000);
+      if (!active || settled || isPreviewMode) return;
       try {
-        const res = await fetch(healthUrl, {
-          method: 'GET',
-          cache: 'no-store',
-          signal: controller.signal,
-        });
-        clearTimeout(attemptTimeout);
-        if (res.ok) {
+        const res = await axiosInstance.get('/v1/health', { timeout: 15000 });
+        const dbConnected = res?.data?.data?.database?.connected;
+        // Wait if backend is up only for HTTP while PostgreSQL is still waking up
+        if (res?.status >= 200 && res?.status < 300 && dbConnected !== false) {
           dismissLoader();
           return;
         }
       } catch (_) {
-        clearTimeout(attemptTimeout);
+        // Backend cold-starting (502/503/network timeout) — keep retrying until awake
       }
 
-      if (active && !settled && Date.now() - startedAt < MAX_WAKEUP_WAIT_MS) {
+      if (active && !settled && Date.now() - startedAt < effectiveMaxMs) {
         retryTimer = setTimeout(pingHealth, 2500);
       } else {
         dismissLoader();
       }
     };
 
-    pingHealth();
+    if (!isPreviewMode) {
+      pingHealth();
+    }
 
     return () => {
       active = false;
       settled = true;
-      clearTimeout(coldStartTimer);
+      if (coldStartTimer) clearTimeout(coldStartTimer);
       clearTimeout(maxWaitTimer);
       clearInterval(elapsedTimer);
       if (retryTimer) clearTimeout(retryTimer);
     };
-  }, []);
+  }, [isPreviewMode]);
 
   return (
     <BrowserRouter>
@@ -144,7 +156,7 @@ function App() {
         visible={showWakeupLoader}
         fading={wakeupFading}
         elapsedMs={wakeupElapsedMs}
-        maxWaitMs={MAX_WAKEUP_WAIT_MS}
+        maxWaitMs={isPreviewMode ? PREVIEW_LOADER_DURATION_MS : MAX_WAKEUP_WAIT_MS}
       />
       <div className="app-shell">
         <Navbar />
