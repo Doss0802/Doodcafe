@@ -1,0 +1,210 @@
+/* From Uiverse.io by esraaabdel-kareem - https://uiverse.io/esraaabdel-kareem/bad-dragonfly-54 */
+/* MIT License, Copyright (c) esraaabdel-kareem (Esraaelsayed) */
+
+.dood-wakeup-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background-color: #FDF8F2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  opacity: 1;
+  transition: opacity 0.4s ease, visibility 0.4s ease;
+  font-family: 'Outfit', sans-serif;
+}
+
+.dood-wakeup-overlay--fading {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.dood-wakeup-stage {
+  transform: scale(1.5);
+  transform-origin: center center;
+  margin-bottom: 44px;
+}
+
+.dood-wakeup-coffee-loader {
+  position: relative;
+  width: 90px;
+  height: 92px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.dood-wakeup-smoke {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 8px;
+  height: 36px;
+  pointer-events: none;
+}
+
+.dood-wakeup-smoke-wisp {
+  display: block;
+  width: 7px;
+  height: 22px;
+  border-radius: 999px;
+  background: linear-gradient(to top, rgba(124, 77, 58, 0.55), rgba(196, 154, 108, 0.08));
+  filter: blur(1.5px);
+  animation: dood-wakeup-steam 1.8s ease-in-out infinite;
+}
+
+.dood-wakeup-smoke-wisp:nth-child(1) {
+  animation-delay: 0s;
+  height: 18px;
+}
+
+.dood-wakeup-smoke-wisp:nth-child(2) {
+  animation-delay: 0.45s;
+  height: 26px;
+}
+
+.dood-wakeup-smoke-wisp:nth-child(3) {
+  animation-delay: 0.9s;
+  height: 20px;
+}
+
+@keyframes dood-wakeup-steam {
+  0% {
+    transform: translateY(8px) scaleX(1) scaleY(0.7);
+    opacity: 0;
+  }
+  35% {
+    opacity: 0.85;
+  }
+  70% {
+    transform: translateY(-10px) translateX(2px) scaleX(1.25) scaleY(1.1);
+    opacity: 0.45;
+  }
+  100% {
+    transform: translateY(-22px) translateX(-2px) scaleX(1.5) scaleY(1.25);
+    opacity: 0;
+  }
+}
+
+.dood-wakeup-cup-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dood-wakeup-cup {
+  position: relative;
+  width: 56px;
+  height: 44px;
+  background: linear-gradient(145deg, #ffffff 0%, #f5ece1 100%);
+  border: 3px solid #4a2c2a;
+  border-radius: 6px 6px 24px 24px;
+  box-shadow: 0 6px 14px rgba(74, 44, 42, 0.14);
+  overflow: hidden;
+  z-index: 2;
+}
+
+.dood-wakeup-coffee-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 62%;
+  background: linear-gradient(180deg, #8b5a2b 0%, #4a2c2a 100%);
+  animation: dood-wakeup-brewing 2.4s ease-in-out infinite;
+}
+
+.dood-wakeup-coffee-fill::before {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: -10%;
+  width: 120%;
+  height: 6px;
+  background: #d4a017;
+  opacity: 0.55;
+  border-radius: 50%;
+}
+
+@keyframes dood-wakeup-brewing {
+  0%, 100% {
+    height: 58%;
+  }
+  50% {
+    height: 70%;
+  }
+}
+
+.dood-wakeup-handle {
+  position: absolute;
+  right: -13px;
+  top: 7px;
+  width: 16px;
+  height: 22px;
+  border: 3px solid #4a2c2a;
+  border-left: none;
+  border-radius: 0 12px 12px 0;
+  background: transparent;
+  z-index: 1;
+}
+
+.dood-wakeup-saucer {
+  width: 74px;
+  height: 8px;
+  margin-top: -1px;
+  background: linear-gradient(180deg, #e7d8c5 0%, #cbb497 100%);
+  border: 2.5px solid #4a2c2a;
+  border-radius: 0 0 18px 18px;
+  box-shadow: 0 4px 10px rgba(74, 44, 42, 0.12);
+}
+
+.dood-wakeup-brand {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: #2c1a11;
+  letter-spacing: 0.01em;
+  margin: 0 0 6px;
+  text-align: center;
+}
+
+.dood-wakeup-message {
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: #6b4c3b;
+  min-height: 24px;
+  margin: 0 0 18px;
+  text-align: center;
+  transition: opacity 0.25s ease;
+}
+
+.dood-wakeup-progress-track {
+  width: min(280px, 80vw);
+  height: 7px;
+  background: #efe2d1;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid rgba(74, 44, 42, 0.12);
+}
+
+.dood-wakeup-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #7c4d3a 0%, #d4a017 100%);
+  border-radius: 999px;
+  transition: width 0.3s ease-out;
+}
+
+.dood-wakeup-subnote {
+  margin-top: 10px;
+  font-size: 0.78rem;
+  color: #8d6e5c;
+  text-align: center;
+}

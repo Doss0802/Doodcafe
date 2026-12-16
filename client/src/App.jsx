@@ -1,14 +1,16 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import CartDrawer from './components/CartDrawer';
 import ContactWidget from './components/ContactWidget';
 import NewOfferPopup from './components/NewOfferPopup';
+import ServerWakeupLoader from './components/ServerWakeupLoader';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { PublicOnlyRoute } from './components/PublicOnlyRoute';
 import useAuthStore from './store/authStore';
+import { useOffersStore } from './hooks/useOffers';
 
 import Home from './pages/Home';
 import Menu from './pages/Menu';
@@ -27,8 +29,14 @@ import StaffOrders from './pages/staff/StaffOrders';
 import BookEvents from './pages/BookEvents';
 import Gallery from './pages/Gallery';
 
+const COLD_START_THRESHOLD_MS = 1200;
+const MAX_WAKEUP_WAIT_MS = 120000;
+
 function App() {
   const { isAuthenticated, fetchMe } = useAuthStore();
+  const [showWakeupLoader, setShowWakeupLoader] = useState(false);
+  const [wakeupFading, setWakeupFading] = useState(false);
+  const [wakeupElapsedMs, setWakeupElapsedMs] = useState(0);
 
   // On boot, refresh user profile from server so navbar always shows current data
   useEffect(() => {
@@ -38,8 +46,106 @@ function App() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Smart 2-minute backend wake-up monitor (shows Coffee Loader only if >1.2s cold start)
+  useEffect(() => {
+    let active = true;
+    let loaderShown = false;
+    let settled = false;
+    const startedAt = Date.now();
+    const rawApiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+    const cleanBase = rawApiUrl.replace(/\/+$/, '').replace(/\/api(\/v1)?\/?$/, '');
+    const healthUrl = `${cleanBase}/api/v1/health`;
+
+    const dismissLoader = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(coldStartTimer);
+      clearTimeout(maxWaitTimer);
+      clearInterval(elapsedTimer);
+      if (retryTimer) clearTimeout(retryTimer);
+
+      if (loaderShown && active) {
+        setWakeupFading(true);
+        setTimeout(() => {
+          if (active) {
+            setShowWakeupLoader(false);
+            setWakeupFading(false);
+          }
+        }, 420);
+        // Re-sync auth & offers once server finished cold start
+        if (useAuthStore.getState().isAuthenticated) {
+          useAuthStore.getState().fetchMe();
+        }
+        useOffersStore.getState().fetchOffers();
+      } else if (active) {
+        setShowWakeupLoader(false);
+      }
+    };
+
+    const coldStartTimer = setTimeout(() => {
+      if (!settled && active) {
+        loaderShown = true;
+        setShowWakeupLoader(true);
+      }
+    }, COLD_START_THRESHOLD_MS);
+
+    const maxWaitTimer = setTimeout(() => {
+      dismissLoader();
+    }, MAX_WAKEUP_WAIT_MS);
+
+    const elapsedTimer = setInterval(() => {
+      if (!settled && active) {
+        setWakeupElapsedMs(Date.now() - startedAt);
+      }
+    }, 250);
+
+    let retryTimer = null;
+    const pingHealth = async () => {
+      if (!active || settled) return;
+      const controller = new AbortController();
+      const attemptTimeout = setTimeout(() => controller.abort(), 15000);
+      try {
+        const res = await fetch(healthUrl, {
+          method: 'GET',
+          cache: 'no-store',
+          signal: controller.signal,
+        });
+        clearTimeout(attemptTimeout);
+        if (res.ok) {
+          dismissLoader();
+          return;
+        }
+      } catch (_) {
+        clearTimeout(attemptTimeout);
+      }
+
+      if (active && !settled && Date.now() - startedAt < MAX_WAKEUP_WAIT_MS) {
+        retryTimer = setTimeout(pingHealth, 2500);
+      } else {
+        dismissLoader();
+      }
+    };
+
+    pingHealth();
+
+    return () => {
+      active = false;
+      settled = true;
+      clearTimeout(coldStartTimer);
+      clearTimeout(maxWaitTimer);
+      clearInterval(elapsedTimer);
+      if (retryTimer) clearTimeout(retryTimer);
+    };
+  }, []);
+
   return (
     <BrowserRouter>
+      <ServerWakeupLoader
+        visible={showWakeupLoader}
+        fading={wakeupFading}
+        elapsedMs={wakeupElapsedMs}
+        maxWaitMs={MAX_WAKEUP_WAIT_MS}
+      />
       <div className="app-shell">
         <Navbar />
         <CartDrawer />
