@@ -30,18 +30,16 @@ import StaffOrders from './pages/staff/StaffOrders';
 import BookEvents from './pages/BookEvents';
 import Gallery from './pages/Gallery';
 
-const COLD_START_THRESHOLD_MS = 1200;
+const MIN_INTRO_DURATION_MS = 3000;
 const MAX_WAKEUP_WAIT_MS = 120000;
 const PREVIEW_LOADER_DURATION_MS = 5000;
 
 function App() {
   const { isAuthenticated, fetchMe } = useAuthStore();
-  const [showWakeupLoader, setShowWakeupLoader] = useState(() => {
-    if (typeof window === 'undefined') return false;
-    return new URLSearchParams(window.location.search).get('previewLoader') === '1';
-  });
+  const [showWakeupLoader, setShowWakeupLoader] = useState(true);
   const [wakeupFading, setWakeupFading] = useState(false);
   const [wakeupElapsedMs, setWakeupElapsedMs] = useState(0);
+  const [healthReady, setHealthReady] = useState(false);
   const [isPreviewMode] = useState(() => {
     if (typeof window === 'undefined') return false;
     return new URLSearchParams(window.location.search).get('previewLoader') === '1';
@@ -55,23 +53,25 @@ function App() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Smart 2-minute backend wake-up monitor (with ?previewLoader=1 5s test override)
+  // Immediate t=0 Coffee Loader: waits for BOTH 3s minimum intro AND backend health check (max 120s),
+  // or runs for 5s when ?previewLoader=1 is passed.
   useEffect(() => {
     let active = true;
-    let loaderShown = isPreviewMode;
     let settled = false;
+    let minTimerDone = isPreviewMode;
+    let backendDone = false;
     const startedAt = Date.now();
     const effectiveMaxMs = isPreviewMode ? PREVIEW_LOADER_DURATION_MS : MAX_WAKEUP_WAIT_MS;
 
     const dismissLoader = () => {
       if (settled) return;
       settled = true;
-      clearTimeout(coldStartTimer);
+      clearTimeout(minIntroTimer);
       clearTimeout(maxWaitTimer);
       clearInterval(elapsedTimer);
       if (retryTimer) clearTimeout(retryTimer);
 
-      if (loaderShown && active) {
+      if (active) {
         setWakeupFading(true);
         setTimeout(() => {
           if (active) {
@@ -85,23 +85,20 @@ function App() {
           }
           useOffersStore.getState().fetchOffers();
         }
-      } else if (active) {
-        setShowWakeupLoader(false);
       }
     };
 
-    if (isPreviewMode) {
-      loaderShown = true;
-      setShowWakeupLoader(true);
-    }
+    const tryComplete = () => {
+      if (minTimerDone && backendDone) {
+        dismissLoader();
+      }
+    };
 
-    const coldStartTimer = !isPreviewMode
+    const minIntroTimer = !isPreviewMode
       ? setTimeout(() => {
-          if (!settled && active) {
-            loaderShown = true;
-            setShowWakeupLoader(true);
-          }
-        }, COLD_START_THRESHOLD_MS)
+          minTimerDone = true;
+          tryComplete();
+        }, MIN_INTRO_DURATION_MS)
       : null;
 
     const maxWaitTimer = setTimeout(() => {
@@ -112,7 +109,7 @@ function App() {
       if (!settled && active) {
         setWakeupElapsedMs(Date.now() - startedAt);
       }
-    }, 100);
+    }, 80);
 
     let retryTimer = null;
     const pingHealth = async () => {
@@ -120,9 +117,10 @@ function App() {
       try {
         const res = await axiosInstance.get('/v1/health', { timeout: 15000 });
         const dbConnected = res?.data?.data?.database?.connected;
-        // Wait if backend is up only for HTTP while PostgreSQL is still waking up
         if (res?.status >= 200 && res?.status < 300 && dbConnected !== false) {
-          dismissLoader();
+          backendDone = true;
+          if (active) setHealthReady(true);
+          tryComplete();
           return;
         }
       } catch (_) {
@@ -143,12 +141,18 @@ function App() {
     return () => {
       active = false;
       settled = true;
-      if (coldStartTimer) clearTimeout(coldStartTimer);
+      if (minIntroTimer) clearTimeout(minIntroTimer);
       clearTimeout(maxWaitTimer);
       clearInterval(elapsedTimer);
       if (retryTimer) clearTimeout(retryTimer);
     };
   }, [isPreviewMode]);
+
+  const activeMaxWaitMs = isPreviewMode
+    ? PREVIEW_LOADER_DURATION_MS
+    : healthReady
+    ? MIN_INTRO_DURATION_MS
+    : MAX_WAKEUP_WAIT_MS;
 
   return (
     <BrowserRouter>
@@ -156,7 +160,8 @@ function App() {
         visible={showWakeupLoader}
         fading={wakeupFading}
         elapsedMs={wakeupElapsedMs}
-        maxWaitMs={isPreviewMode ? PREVIEW_LOADER_DURATION_MS : MAX_WAKEUP_WAIT_MS}
+        maxWaitMs={activeMaxWaitMs}
+        showColdStartNote={!isPreviewMode && !healthReady && wakeupElapsedMs > 3500}
       />
       <div className="app-shell">
         <Navbar />

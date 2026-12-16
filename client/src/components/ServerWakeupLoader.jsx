@@ -16,11 +16,13 @@ export default function ServerWakeupLoader({
   fading = false,
   elapsedMs = 0,
   maxWaitMs = 120000,
+  showColdStartNote = false,
 }) {
   const [msgIndex, setMsgIndex] = useState(0);
 
   useEffect(() => {
     if (!visible) return;
+    setMsgIndex(0);
     const timer = setInterval(() => {
       setMsgIndex((prev) => (prev + 1) % CAFE_MESSAGES.length);
     }, 3500);
@@ -29,10 +31,10 @@ export default function ServerWakeupLoader({
 
   if (!visible) return null;
 
-  // Smoothly advance up to 95% across the 2-minute window; snap to 100% once server replies
+  // Smoothly advance up to 95% across the active window; snap to 100% when fading out
   const rawPercent = fading
     ? 100
-    : Math.min(95, Math.max(8, Math.round((elapsedMs / maxWaitMs) * 95)));
+    : Math.min(95, Math.max(8, Math.round((elapsedMs / Math.max(1, maxWaitMs)) * 95)));
 
   return (
     <div
@@ -68,9 +70,11 @@ export default function ServerWakeupLoader({
         />
       </div>
 
-      <p className="dood-wakeup-subnote">
-        Waking up our kitchen server ({Math.min(Math.round(maxWaitMs / 1000), Math.floor(elapsedMs / 1000))}s / {Math.round(maxWaitMs / 1000)}s max)
-      </p>
+      {showColdStartNote && (
+        <p className="dood-wakeup-subnote">
+          Waking up our kitchen server ({Math.min(Math.round(maxWaitMs / 1000), Math.floor(elapsedMs / 1000))}s / {Math.round(maxWaitMs / 1000)}s max)
+        </p>
+      )}
     </div>
   );
 }
