@@ -17,9 +17,6 @@ import {
   Printer,
   Receipt,
   ArrowRight,
-  Bell,
-  BellRing,
-  BellOff,
 } from 'lucide-react';
 import axiosInstance from '../../api/axiosInstance';
 import { useOrderStream } from './components/useStaffOrderStream';
@@ -35,8 +32,8 @@ import LiveKitchen from './components/StaffLiveKitchen';
 import OrderMonitor from './components/OrderMonitor';
 import StaffCustomerModal from './components/StaffCustomerModal';
 import { printBillOrder } from '../../utils/printBill';
-import { usePushSubscription } from '../../hooks/usePushSubscription';
-import { notifyOrderEvent, unlockAudio } from '../../utils/soundNotification';
+import { rebindPushSubscriptionSilently } from '../../hooks/usePushSubscription';
+import { notifyOrderEvent } from '../../utils/soundNotification';
 import toast from 'react-hot-toast';
 
 /* ─── Static Tailwind Badge Lookup Maps (Strict Tailwind v4 Compliant) ─── */
@@ -90,27 +87,10 @@ export default function StaffOrders() {
     kitchen: 0,
   });
 
-  // Web Push Subscription Hook
-  const {
-    status: pushStatus,
-    isPushAvailable,
-    loading: pushLoading,
-    subscribe: subscribeStaffPush,
-    unsubscribe: unsubscribeStaffPush,
-  } = usePushSubscription({ defaultRole: 'staff' });
-
-  const handleToggleAlerts = async () => {
-    unlockAudio();
-    if (pushStatus === 'blocked') {
-      toast.error('Alert notifications are blocked in browser settings. Please allow notifications for this site.');
-      return;
-    }
-    if (pushStatus === 'on') {
-      await unsubscribeStaffPush();
-    } else {
-      await subscribeStaffPush('staff');
-    }
-  };
+  // Silently ensure existing push subscription stays bound to staff role
+  useEffect(() => {
+    rebindPushSubscriptionSilently('staff');
+  }, []);
 
   const handleTabChange = (newTab) => {
     setActiveTab(newTab);
@@ -521,50 +501,6 @@ export default function StaffOrders() {
           </div>
 
           <div className="flex items-center gap-2">
-            {/* Enable Alerts / Notifications Button */}
-            {!isPushAvailable ? (
-              <span
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl font-semibold text-xs sm:text-sm border bg-stone-100 text-stone-400 border-stone-200 min-h-[40px] cursor-not-allowed"
-                title="Push notifications are not configured on the server"
-              >
-                <BellOff size={15} className="text-stone-400" />
-                <span>Push Unavailable</span>
-              </span>
-            ) : (
-              <button
-                type="button"
-                onClick={handleToggleAlerts}
-                disabled={pushLoading}
-                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl font-semibold text-xs sm:text-sm border transition shadow-sm min-h-[40px] cursor-pointer disabled:opacity-50 ${
-                  pushStatus === 'on'
-                    ? 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100'
-                    : pushStatus === 'blocked'
-                    ? 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
-                    : 'bg-white text-stone-700 border-stone-200 hover:bg-stone-50'
-                }`}
-                title={
-                  pushStatus === 'on'
-                    ? 'Push & Sound Alerts Active (Tap to turn off)'
-                    : pushStatus === 'blocked'
-                    ? 'Notifications are blocked in browser settings'
-                    : 'Enable Push & Sound Alerts'
-                }
-              >
-                {pushLoading ? (
-                  <span className="w-3.5 h-3.5 border-2 border-stone-600 border-t-transparent rounded-full animate-spin" />
-                ) : pushStatus === 'on' ? (
-                  <BellRing size={15} className="text-emerald-600 animate-pulse" />
-                ) : pushStatus === 'blocked' ? (
-                  <BellOff size={15} className="text-rose-500" />
-                ) : (
-                  <Bell size={15} className="text-stone-500" />
-                )}
-                <span>
-                  {pushStatus === 'on' ? 'Alerts On' : pushStatus === 'blocked' ? 'Alerts Blocked' : 'Enable Alerts'}
-                </span>
-              </button>
-            )}
-
             <button
               onClick={() => {
                 fetchOrders(false);

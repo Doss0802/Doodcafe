@@ -1,9 +1,10 @@
 /**
  * Order Notification Configuration
  *
- * Trigger customer alert as soon as staff marks an order 'ready' (or 'delivered' / 'handed_over').
+ * Trigger customer alert ONLY when staff marks an order Completed ('delivered', 'handed_over', 'completed').
+ * Excludes 'ready' so the customer receives Bell.mp3 + toast only once.
  */
-export const NOTIFY_ON_STATUS = 'ready';
+export const NOTIFY_ON_STATUS = 'delivered';
 
 // Real-time polling frequency for customer active order tracking (in milliseconds)
 export const CUSTOMER_ORDER_POLL_INTERVAL_MS = 10000; // 10 seconds
@@ -18,13 +19,13 @@ const audioPaths = Object.values(audioModules);
 export const BELL_SOUND_URL = audioPaths.length > 0 ? audioPaths[0] : null;
 
 /**
- * Checks whether an order's status should trigger the customer "Order Ready" notification.
- * Matches 'ready', 'delivered', and 'handed_over' case-insensitively.
+ * Checks whether an order's status should trigger the customer completion notification.
+ * Strictly matches 'delivered', 'handed_over', and 'completed' (case-insensitive), excluding 'ready'.
  */
 export const isNotificationStatus = (status) => {
   if (!status) return false;
   const s = String(status).trim().toLowerCase();
-  return ['ready', 'delivered', 'handed_over'].includes(s);
+  return ['delivered', 'handed_over', 'completed'].includes(s);
 };
 
 /**

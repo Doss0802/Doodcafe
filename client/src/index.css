@@ -3278,7 +3278,7 @@
   align-items: center;
   position: relative;
   flex: 1;
-  min-width: 80px;
+  min-width: 64px;
 }
 
 .step-circle {

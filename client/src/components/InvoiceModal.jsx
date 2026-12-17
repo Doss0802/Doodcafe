@@ -7,14 +7,13 @@ import {
   X,
   ArrowRight,
   Printer,
-  Bell,
 } from 'lucide-react';
 import { toPng, toBlob } from 'html-to-image';
 import toast from 'react-hot-toast';
 import Bill from './Bill';
 import { buildWhatsAppBillText } from '../utils/billUtils';
 import { printBillOrder } from '../utils/printBill';
-import { usePushSubscription, rebindPushSubscriptionSilently } from '../hooks/usePushSubscription';
+import { rebindPushSubscriptionSilently } from '../hooks/usePushSubscription';
 import './InvoiceModal.css';
 
 export default function InvoiceModal({ isOpen, onClose, invoiceData }) {
@@ -24,23 +23,13 @@ export default function InvoiceModal({ isOpen, onClose, invoiceData }) {
   const [sharing, setSharing] = useState(false);
   const [printing, setPrinting] = useState(false);
 
-  const {
-    isSupported: isPushSupported,
-    isIosNonStandalone,
-    isPushAvailable,
-    isSubscribed: isPushSubscribed,
-    status: pushStatus,
-    loading: pushLoading,
-    subscribe: subscribePush,
-  } = usePushSubscription({ defaultRole: 'customer' });
-
   const invoiceOrderId = invoiceData?.id || invoiceData?._id || null;
 
   useEffect(() => {
-    if (isOpen && invoiceOrderId && isPushSubscribed) {
+    if (isOpen && invoiceOrderId) {
       rebindPushSubscriptionSilently('customer', invoiceOrderId);
     }
-  }, [isOpen, invoiceOrderId, isPushSubscribed]);
+  }, [isOpen, invoiceOrderId]);
 
   if (!isOpen || !invoiceData) return null;
 
@@ -207,24 +196,6 @@ export default function InvoiceModal({ isOpen, onClose, invoiceData }) {
               <span>{sharing ? 'Opening WhatsApp...' : 'Share Bill via WhatsApp'}</span>
             </button>
           </div>
-
-          {isPushSupported && isPushAvailable && !isIosNonStandalone && pushStatus !== 'blocked' && (
-            <button
-              type="button"
-              onClick={() => subscribePush('customer', invoiceOrderId)}
-              disabled={pushLoading || isPushSubscribed}
-              className="w-full mb-2 py-2.5 px-4 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-75"
-            >
-              <Bell size={15} />
-              <span>
-                {isPushSubscribed
-                  ? 'Order Ready Alerts On'
-                  : pushLoading
-                  ? 'Enabling Alerts…'
-                  : 'Notify me when my order is ready'}
-              </span>
-            </button>
-          )}
 
           <button
             type="button"

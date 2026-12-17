@@ -47,7 +47,7 @@ const sendToSubscription = async (sub, payloadStr) => {
       try {
         await sub.destroy();
         logger.info(`[Push] Removed expired subscription ${sub.endpoint?.slice(0, 30)}...`);
-      } catch (_) {}
+      } catch (_) { }
     } else {
       logger.warn(`[Push] Delivery error for ${sub.endpoint?.slice(0, 30)}...: ${err.message}`);
     }
@@ -138,8 +138,8 @@ const notifyStaffNewOrder = async (order) => {
           ? `Dine-in (Table ${order.tableNumber})`
           : 'Dine-in'
         : rawType === 'delivery'
-        ? 'Online Delivery'
-        : 'Takeaway';
+          ? 'Online Delivery'
+          : 'Takeaway';
 
     let items = [];
     if (Array.isArray(order.items)) {
@@ -147,7 +147,7 @@ const notifyStaffNewOrder = async (order) => {
     } else if (typeof order.items === 'string') {
       try {
         items = JSON.parse(order.items);
-      } catch (_) {}
+      } catch (_) { }
     }
     const itemCount = items.reduce((sum, i) => sum + (Number(i.quantity) || 1), 0) || 1;
 
@@ -172,57 +172,46 @@ const notifyStaffNewOrder = async (order) => {
 };
 
 /**
- * Helper to notify customer when order becomes ready or is completed.
- * Allows separate pushes for 'ready' and final completion ('delivered' / 'handed_over'),
- * while preventing duplicate pushes for the same status or delivered<->handed_over.
+ * Helper to notify customer ONLY when order is marked completed ('delivered', 'handed_over', 'completed').
+ * Strictly excludes 'ready' so customers never receive duplicate alerts.
  */
 const notifyCustomerOrderCompleted = async (order, previousStatus = null) => {
   if (!order) return;
   const newStatus = String(order.status || '').trim().toLowerCase();
   const oldStatus = String(previousStatus || '').trim().toLowerCase();
 
-  const notifiableStatuses = ['ready', 'delivered', 'handed_over'];
-  const completedStatuses = ['delivered', 'handed_over'];
-  const isNotifiable = notifiableStatuses.includes(newStatus);
-  const alreadyCompleted =
-    completedStatuses.includes(oldStatus) && completedStatuses.includes(newStatus);
+  const completedStatuses = ['delivered', 'handed_over', 'completed'];
+  const isCompleted = completedStatuses.includes(newStatus);
+  const alreadyCompleted = completedStatuses.includes(oldStatus);
 
-  if (!isNotifiable || oldStatus === newStatus || (previousStatus && alreadyCompleted)) {
+  if (!isCompleted || oldStatus === newStatus || (previousStatus && alreadyCompleted)) {
     return;
   }
 
   try {
     const orderNum = order.billNumber || (order.orderNumber ? `ORD-${order.orderNumber}` : 'ORD');
     const rawType = (order.orderType || '').toLowerCase();
-    let body = `Order ${orderNum} is ready for pickup!`;
-    if (newStatus === 'ready') {
-      body =
-        rawType === 'takeaway'
-          ? `Order ${orderNum} is ready for pickup at the counter!`
-          : `Order ${orderNum} is ready for pickup!`;
-    } else if (rawType === 'takeaway') {
+    let body = `Order ${orderNum} has been completed!`;
+    if (rawType === 'takeaway') {
       body = `Order ${orderNum} has been handed over. Thank you!`;
     } else if (rawType === 'delivery') {
       body = `Order ${orderNum} has been completed!`;
     } else if (rawType === 'dine-in') {
       body = `Order ${orderNum} has been completed!`;
-    } else {
-      body = `Order ${orderNum} has been completed!`;
     }
 
-    const phase = newStatus === 'ready' ? 'ready' : 'completed';
     const orderKey = order.id || order.orderNumber;
     const payload = {
-      title: newStatus === 'ready' ? 'Dood Cafe — Order Ready' : 'Dood Cafe — Order Completed',
+      title: 'Dood Cafe — Order Completed',
       body,
       icon: '/cafe_logo.png',
       badge: '/cafe_logo.png',
-      tag: `${orderKey}-${phase}`,
+      tag: `${orderKey}-completed`,
       data: {
         url: `/orders/${orderKey}`,
       },
       orderId: orderKey,
-      kind: phase,
+      kind: 'completed',
     };
 
     await sendToUser(order.userId, payload, order.id);
