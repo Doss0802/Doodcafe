@@ -1,9 +1,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { CheckCircle, CheckCircle2, Clock, ChefHat, XCircle, ArrowLeft, Printer } from 'lucide-react';
+import { CheckCircle, CheckCircle2, Clock, ChefHat, XCircle, ArrowLeft } from 'lucide-react';
 import axiosInstance from '../api/axiosInstance';
-import Bill from '../components/Bill';
-import { printBillOrder } from '../utils/printBill';
 import useOrderBell from '../hooks/useOrderBell';
 import { usePushSubscription, rebindPushSubscriptionSilently } from '../hooks/usePushSubscription';
 import CustomerPushBanner from '../components/CustomerPushBanner';
@@ -215,20 +213,19 @@ export default function OrderTracking() {
             </div>
           </div>
 
-          {/* Standardized Invoice / Bill */}
+          {/* Ordered Items List */}
           <div className="tracking-items">
-            <div className="flex items-center justify-between gap-2 mb-3">
-              <h3 className="tracking-items-title" style={{ margin: 0 }}>Invoice</h3>
-              <button
-                type="button"
-                onClick={() => printBillOrder(order)}
-                className="clay-btn clay-dark px-3.5 py-2 min-h-[40px] text-xs font-bold inline-flex items-center gap-1.5"
-              >
-                <Printer size={14} />
-                <span>Print Bill</span>
-              </button>
+            <h3 className="tracking-items-title">Items Ordered</h3>
+            {(Array.isArray(order.items) ? order.items : []).map((it, idx) => (
+              <div key={idx} className="tracking-item-row">
+                <span>{it.name} × {it.quantity}</span>
+                <span>₹{((Number(it.price) || 0) * (Number(it.quantity) || 1)).toFixed(2)}</span>
+              </div>
+            ))}
+            <div className="tracking-total-row">
+              <span>Total</span>
+              <span className="tracking-total">₹{Number(order.totalAmount || 0).toFixed(2)}</span>
             </div>
-            <Bill order={order} />
           </div>
         </div>
       </div>

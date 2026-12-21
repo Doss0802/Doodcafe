@@ -9,7 +9,6 @@ import {
   Printer,
   Receipt,
   Share2,
-  X,
 } from 'lucide-react';
 import { toPng, toBlob } from 'html-to-image';
 import toast from 'react-hot-toast';
@@ -19,9 +18,14 @@ import { printBillOrder } from '../utils/printBill';
 import { usePushSubscription, rebindPushSubscriptionSilently } from '../hooks/usePushSubscription';
 import './OrderPlacedConfirmation.css';
 
+const hasGrantedNotificationPermission = () =>
+  typeof Notification !== 'undefined' && Notification.permission === 'granted';
+
 /**
- * Unified post-order confirmation, notification opt-in gate, and thermal invoice modal.
- * State machine: 'preparing' -> 'notification_gate' -> 'invoice_view'.
+ * Unified scrollable post-order confirmation card:
+ * - Always keeps the Uiverse.io heart animation (fast-frog-87), Order ID, and "Order Placed!" at the top.
+ * - Immediately reveals the thermal Bill + action buttons below when Notification.permission === 'granted'.
+ * - Otherwise locks the Bill behind an "Enable Notification" gate and strict "View Bill" guard.
  */
 export default function OrderPlacedConfirmation({
   isOpen,
@@ -38,10 +42,9 @@ export default function OrderPlacedConfirmation({
     subscribe,
   } = usePushSubscription('customer');
 
-  const [step, setStep] = useState('preparing'); // 'preparing' | 'notification_gate' | 'invoice_view'
+  const [isUnlocked, setIsUnlocked] = useState(() => hasGrantedNotificationPermission());
   const [showNotificationAlert, setShowNotificationAlert] = useState(false);
   const [subscribing, setSubscribing] = useState(false);
-  const [unsupportedUnlocked, setUnsupportedUnlocked] = useState(false);
   const [permissionStatusNote, setPermissionStatusNote] = useState(''); // '' | 'denied' | 'dismissed' | 'ios_unsupported'
   const [downloading, setDownloading] = useState(false);
   const [sharing, setSharing] = useState(false);
@@ -61,80 +64,46 @@ export default function OrderPlacedConfirmation({
       ? `#ORD-${String(orderData.orderNumber).padStart(4, '0')}`
       : `#${String(targetOrderId || '').slice(-6).toUpperCase() || 'DOOD-001'}`);
 
-  // Reset state machine when modal closes or opens for a new order
+  // Initialize unlocked/locked state directly from Notification.permission when modal opens
   useEffect(() => {
     if (!isOpen) {
-      setStep('preparing');
       setShowNotificationAlert(false);
       setSubscribing(false);
-      setUnsupportedUnlocked(false);
       setPermissionStatusNote('');
+      setIsUnlocked(hasGrantedNotificationPermission());
       return;
     }
-    setStep('preparing');
+
+    const granted = hasGrantedNotificationPermission();
+    setIsUnlocked(granted);
     setShowNotificationAlert(false);
-    setUnsupportedUnlocked(false);
     setPermissionStatusNote('');
-  }, [isOpen, targetOrderId]);
 
-  // Step 1 ('preparing'): 1.5s delay -> ONLY 'invoice_view' if Notification.permission === 'granted', else 'notification_gate'
-  useEffect(() => {
-    if (!isOpen || step !== 'preparing') return;
-
-    const timer = setTimeout(() => {
-      const currentPermission =
-        typeof Notification !== 'undefined' ? Notification.permission : 'default';
-
-      if (currentPermission === 'granted') {
-        if (targetOrderId) {
-          rebindPushSubscriptionSilently('customer', targetOrderId);
-        }
-        setShowNotificationAlert(false);
-        setStep('invoice_view');
-      } else {
-        setStep('notification_gate');
-      }
-    }, 1500);
-
-    return () => clearTimeout(timer);
-  }, [isOpen, step, targetOrderId]);
-
-  // Ensure push subscription stays bound to this order when entering invoice view
-  useEffect(() => {
-    if (isOpen && step === 'invoice_view' && targetOrderId) {
+    if (granted && targetOrderId) {
       rebindPushSubscriptionSilently('customer', targetOrderId);
     }
-  }, [isOpen, step, targetOrderId]);
+  }, [isOpen, targetOrderId]);
 
   if (!isOpen || !orderData) return null;
 
   const busy = subscribing || pushLoading;
-  const livePermission =
-    typeof Notification !== 'undefined' ? Notification.permission : 'default';
-  const canRenderInvoice =
-    step === 'invoice_view' && (livePermission === 'granted' || unsupportedUnlocked);
 
-  // Strict Guard: View Bill is locked during 'preparing' and 'notification_gate'
   const handleViewBillClick = () => {
-    if (step === 'preparing' || step === 'notification_gate') {
+    if (!isUnlocked) {
       setShowNotificationAlert(true);
     }
   };
 
   const handleBackFromAlert = () => {
     setShowNotificationAlert(false);
-    if (step === 'preparing') {
-      setStep('notification_gate');
-    }
   };
 
   const handleEnableNotification = async () => {
     if (busy) return;
 
-    // Unsupported browser or iOS non-standalone: show Add-to-Home-Screen / unsupported hint and unlock after acknowledgement
+    // Unsupported browser or iOS non-standalone: show hint and unlock after acknowledgement
     if (!isSupported || isIosNonStandalone) {
       setShowNotificationAlert(false);
-      setStep('notification_gate');
       if (isIosNonStandalone) {
         await subscribe('customer', targetOrderId).catch(() => false);
       }
@@ -157,14 +126,12 @@ export default function OrderPlacedConfirmation({
     if (updatedPermission === 'granted') {
       setShowNotificationAlert(false);
       setPermissionStatusNote('');
-      setStep('invoice_view');
+      setIsUnlocked(true);
     } else if (updatedPermission === 'denied') {
       setShowNotificationAlert(false);
-      setStep('notification_gate');
       setPermissionStatusNote('denied');
     } else {
       setShowNotificationAlert(false);
-      setStep('notification_gate');
       setPermissionStatusNote('dismissed');
     }
   };
@@ -172,11 +139,10 @@ export default function OrderPlacedConfirmation({
   const handleAcknowledgeUnsupported = () => {
     setShowNotificationAlert(false);
     setPermissionStatusNote('');
-    setUnsupportedUnlocked(true);
-    setStep('invoice_view');
+    setIsUnlocked(true);
   };
 
-  // Step 3 Actions
+  // Invoice Actions
   const handlePrint = async () => {
     setPrinting(true);
     try {
@@ -262,7 +228,7 @@ export default function OrderPlacedConfirmation({
     }
   };
 
-  const handleProceedToTracking = () => {
+  const handleTrackLiveOrder = () => {
     onBeforeNavigateToTracking?.();
     navigate(targetOrderId ? `/orders/${targetOrderId}` : '/orders', { replace: true });
   };
@@ -272,184 +238,96 @@ export default function OrderPlacedConfirmation({
       className="dood-confirm-overlay"
       role="dialog"
       aria-modal="true"
-      aria-labelledby={canRenderInvoice ? 'invoice-modal-title' : 'order-placed-title'}
+      aria-labelledby="order-placed-title"
     >
-      {canRenderInvoice ? (
-        /* ── Step 3: Thermal Receipt & Action Buttons ── */
-        <div className="dood-invoice-container">
-          <div className="invoice-modal-header">
-            <div className="invoice-modal-header-badge">
-              <Receipt size={20} className="text-amber-600" />
-              <span id="invoice-modal-title">Order Invoice</span>
+      <div className={`dood-confirm-card ${isUnlocked ? 'dood-confirm-card--unlocked' : ''}`}>
+        {/* ── Pinned Top Celebration Header (Always Visible) ── */}
+        <div className="dood-heart-stage" aria-hidden="true">
+          <div className="dood-heart-container">
+            <div className="dood-heart-preloader">
+              <span></span>
+              <span></span>
+              <span></span>
             </div>
-            <button
-              type="button"
-              className="invoice-close-btn"
-              onClick={handleProceedToTracking}
-              title="Proceed to Live Order Tracking"
-              aria-label="Proceed to Live Order Tracking"
-            >
-              <X size={18} />
-            </button>
-          </div>
-
-          <div className="invoice-modal-body">
-            <div
-              className="invoice-paper invoice-paper-thermal"
-              id="doodcafe-invoice-content"
-              ref={invoiceRef}
-            >
-              <Bill order={orderData} />
-            </div>
-          </div>
-
-          <div className="invoice-modal-footer">
-            <div className="invoice-actions-group">
-              <button
-                type="button"
-                id="print-invoice-btn"
-                className="btn-invoice-print"
-                onClick={handlePrint}
-                disabled={printing}
-              >
-                <Printer size={17} />
-                <span>{printing ? 'Preparing...' : 'Print Bill'}</span>
-              </button>
-
-              <button
-                type="button"
-                id="download-invoice-btn"
-                className="btn-invoice-download"
-                onClick={handleDownloadImage}
-                disabled={downloading}
-              >
-                <Download size={17} />
-                <span>{downloading ? 'Exporting PNG...' : 'Download Bill (PNG)'}</span>
-              </button>
-
-              <button
-                type="button"
-                id="share-whatsapp-btn"
-                className="btn-invoice-whatsapp"
-                onClick={handleShareWhatsApp}
-                disabled={sharing}
-              >
-                <Share2 size={17} />
-                <span>{sharing ? 'Opening WhatsApp...' : 'Share Bill via WhatsApp'}</span>
-              </button>
-            </div>
-
-            <button
-              type="button"
-              id="invoice-tracking-btn"
-              className="btn-invoice-track"
-              onClick={handleProceedToTracking}
-            >
-              <span>Proceed to Live Order Tracking</span>
-              <ArrowRight size={17} />
-            </button>
+            <div className="dood-heart-shadow"></div>
           </div>
         </div>
-      ) : (
-        /* ── Step 1 ('preparing') & Step 2 ('notification_gate') ── */
-        <div className="dood-confirm-card">
-          {/* Scoped Uiverse.io Heart Loader Animation (fast-frog-87, MIT) */}
-          <div className="dood-heart-stage" aria-hidden="true">
-            <div className="dood-heart-container">
-              <div className="dood-heart-preloader">
-                <span></span>
-                <span></span>
-                <span></span>
-              </div>
-              <div className="dood-heart-shadow"></div>
-            </div>
-          </div>
 
-          {/* Order Confirmation Heading & ID */}
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-extrabold mb-3">
-            <CheckCircle2 size={14} />
-            <span>Order ID: {displayOrderId}</span>
-          </div>
+        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-extrabold mb-3">
+          <CheckCircle2 size={14} />
+          <span>Order ID: {displayOrderId}</span>
+        </div>
 
-          <h2
-            id="order-placed-title"
-            className="text-2xl font-extrabold text-stone-900 tracking-tight mb-1.5"
-          >
-            Order Placed!
-          </h2>
-          <p className="text-sm text-stone-600 font-medium mb-5">
-            Your order has been sent to the Dood Cafe kitchen!
-          </p>
+        <h2
+          id="order-placed-title"
+          className="text-2xl font-extrabold text-stone-900 tracking-tight mb-1.5"
+        >
+          Order Placed!
+        </h2>
+        <p className="text-sm text-stone-600 font-medium mb-4">
+          Your order has been sent to the Dood Cafe kitchen!
+        </p>
 
+        {/* ── Below Header: Locked Gate vs. Unlocked Invoice + Actions ── */}
+        {!isUnlocked ? (
           <div className="space-y-3">
-            {/* Same-spot slot: Preparing Pill (Step 1) -> Enable Notification Button (Step 2) */}
-            {step === 'preparing' ? (
-              <div className="flex items-center justify-center gap-2 text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl py-3 px-3 min-h-[48px]">
-                <span className="w-3.5 h-3.5 border-2 border-amber-600 border-t-transparent rounded-full animate-spin" />
-                <span>Preparing your bill &amp; live tracking...</span>
-              </div>
-            ) : (
-              <div className="space-y-2.5">
-                {permissionStatusNote === 'denied' && (
-                  <div className="text-left text-xs bg-rose-50 border border-rose-200 text-rose-900 rounded-xl p-3 flex items-start gap-2">
-                    <AlertTriangle size={16} className="text-rose-600 shrink-0 mt-0.5" />
-                    <span>
-                      Notifications are blocked in your browser. Please allow notifications in your browser&apos;s site settings, then tap <strong>Enable Notification</strong> again to unlock your bill.
-                    </span>
-                  </div>
-                )}
-
-                {permissionStatusNote === 'dismissed' && (
-                  <div className="text-left text-xs bg-amber-50 border border-amber-200 text-amber-900 rounded-xl p-3">
-                    Please click <strong>Allow</strong> on the notification prompt so we can alert you when your order is ready and unlock your bill.
-                  </div>
-                )}
-
-                {permissionStatusNote === 'ios_unsupported' ? (
-                  <div className="space-y-2.5">
-                    <div className="text-left text-xs bg-amber-50 border border-amber-200 text-amber-900 rounded-xl p-3 flex items-start gap-2">
-                      <Share2 size={15} className="text-amber-700 shrink-0 mt-0.5" />
-                      <span>
-                        {isIosNonStandalone
-                          ? <>On iPhone/iPad: tap <strong>Share</strong> → <strong>Add to Home Screen</strong> for lock-screen alerts.</>
-                          : <>Your browser does not support Web Push notifications. You can still track your order live on the next screen.</>}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      id="acknowledge-unsupported-bill-btn"
-                      onClick={handleAcknowledgeUnsupported}
-                      className="clay-btn clay-gold w-full py-3.5 min-h-[48px] text-sm font-extrabold text-stone-900 flex items-center justify-center gap-2"
-                    >
-                      <CheckCircle2 size={17} />
-                      <span>Got It — Unlock Bill</span>
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    id="enable-notification-gate-btn"
-                    onClick={handleEnableNotification}
-                    disabled={busy}
-                    className="clay-btn clay-gold w-full py-3.5 min-h-[48px] text-sm font-extrabold text-stone-900 flex items-center justify-center gap-2 disabled:opacity-60"
-                  >
-                    {busy ? (
-                      <>
-                        <span className="w-4 h-4 border-2 border-stone-900 border-t-transparent rounded-full animate-spin" />
-                        <span>Enabling Notification…</span>
-                      </>
-                    ) : (
-                      <>
-                        <Bell size={17} />
-                        <span>Enable Notification</span>
-                      </>
-                    )}
-                  </button>
-                )}
+            {permissionStatusNote === 'denied' && (
+              <div className="text-left text-xs bg-rose-50 border border-rose-200 text-rose-900 rounded-xl p-3 flex items-start gap-2">
+                <AlertTriangle size={16} className="text-rose-600 shrink-0 mt-0.5" />
+                <span>
+                  Notifications are blocked in your browser. Please allow notifications in your browser&apos;s site settings, then tap <strong>Enable Notification</strong> again to unlock your bill.
+                </span>
               </div>
             )}
 
-            {/* View Bill Button (strictly guarded until notifications are unlocked) */}
+            {permissionStatusNote === 'dismissed' && (
+              <div className="text-left text-xs bg-amber-50 border border-amber-200 text-amber-900 rounded-xl p-3">
+                Please click <strong>Allow</strong> on the notification prompt so we can alert you when your order is ready and unlock your bill.
+              </div>
+            )}
+
+            {permissionStatusNote === 'ios_unsupported' ? (
+              <div className="space-y-2.5">
+                <div className="text-left text-xs bg-amber-50 border border-amber-200 text-amber-900 rounded-xl p-3 flex items-start gap-2">
+                  <Share2 size={15} className="text-amber-700 shrink-0 mt-0.5" />
+                  <span>
+                    {isIosNonStandalone
+                      ? <>On iPhone/iPad: tap <strong>Share</strong> → <strong>Add to Home Screen</strong> for lock-screen alerts.</>
+                      : <>Your browser does not support Web Push notifications. You can still track your order live on the next screen.</>}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  id="acknowledge-unsupported-bill-btn"
+                  onClick={handleAcknowledgeUnsupported}
+                  className="clay-btn clay-gold w-full py-3.5 min-h-[48px] text-sm font-extrabold text-stone-900 flex items-center justify-center gap-2"
+                >
+                  <CheckCircle2 size={17} />
+                  <span>Got It — Unlock Bill</span>
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                id="enable-notification-gate-btn"
+                onClick={handleEnableNotification}
+                disabled={busy}
+                className="clay-btn clay-gold w-full py-3.5 min-h-[48px] text-sm font-extrabold text-stone-900 flex items-center justify-center gap-2 disabled:opacity-60"
+              >
+                {busy ? (
+                  <>
+                    <span className="w-4 h-4 border-2 border-stone-900 border-t-transparent rounded-full animate-spin" />
+                    <span>Enabling Notification…</span>
+                  </>
+                ) : (
+                  <>
+                    <Bell size={17} />
+                    <span>Enable Notification</span>
+                  </>
+                )}
+              </button>
+            )}
+
             <button
               type="button"
               id="view-bill-guarded-btn"
@@ -461,8 +339,65 @@ export default function OrderPlacedConfirmation({
               <span>View Bill</span>
             </button>
           </div>
-        </div>
-      )}
+        ) : (
+          <div className="dood-invoice-section">
+            <div
+              className="invoice-paper invoice-paper-thermal"
+              id="doodcafe-invoice-content"
+              ref={invoiceRef}
+            >
+              <Bill order={orderData} />
+            </div>
+
+            <div className="invoice-modal-footer">
+              <div className="invoice-actions-group">
+                <button
+                  type="button"
+                  id="download-invoice-btn"
+                  className="btn-invoice-download"
+                  onClick={handleDownloadImage}
+                  disabled={downloading}
+                >
+                  <Download size={16} />
+                  <span>{downloading ? 'Exporting PNG...' : 'Download Bill (PNG)'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  id="print-invoice-btn"
+                  className="btn-invoice-print"
+                  onClick={handlePrint}
+                  disabled={printing}
+                >
+                  <Printer size={16} />
+                  <span>{printing ? 'Preparing...' : 'Print Bill'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  id="share-whatsapp-btn"
+                  className="btn-invoice-whatsapp"
+                  onClick={handleShareWhatsApp}
+                  disabled={sharing}
+                >
+                  <Share2 size={16} />
+                  <span>{sharing ? 'Opening WhatsApp...' : 'Share Bill via WhatsApp'}</span>
+                </button>
+              </div>
+
+              <button
+                type="button"
+                id="invoice-tracking-btn"
+                className="btn-invoice-track"
+                onClick={handleTrackLiveOrder}
+              >
+                <span>Track Live Order</span>
+                <ArrowRight size={17} />
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
 
       {/* Strict Notification Required Alert Dialog */}
       {showNotificationAlert && (
@@ -488,7 +423,7 @@ export default function OrderPlacedConfirmation({
               id="dood-notif-required-desc"
               className="text-xs sm:text-sm text-stone-600 leading-relaxed mb-5"
             >
-              Neenga notification enable pannaama bill-ah paakka mudiyathu. Please enable notifications to view your bill and live order status.
+              Neenga notification enable pannaama bill-ah paakka mudiyathu. Please enable notifications to view your bill.
             </p>
 
             <div className="space-y-2.5">

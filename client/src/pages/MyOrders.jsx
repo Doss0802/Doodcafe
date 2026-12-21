@@ -1,14 +1,10 @@
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import {
   ChevronDown, ChevronUp, ExternalLink,
-  ShoppingBag, ArrowRight, UserCircle2, Download, Printer
+  ShoppingBag, ArrowRight, UserCircle2
 } from 'lucide-react';
-import { toPng } from 'html-to-image';
-import toast from 'react-hot-toast';
 import axiosInstance from '../api/axiosInstance';
-import Bill from '../components/Bill';
-import { printBillOrder } from '../utils/printBill';
 import useOrderBell from '../hooks/useOrderBell';
 import { usePushSubscription, rebindPushSubscriptionSilently } from '../hooks/usePushSubscription';
 import CustomerPushBanner from '../components/CustomerPushBanner';
@@ -27,96 +23,16 @@ const STATUS_META = {
 
 const ORDER_TYPE_ICON = { takeaway: '🛍️', delivery: '🛵' };
 
-/* ── Bill summary component ─────────────────────────────────── */
-function BillSummary({ order, orderNumber }) {
-  const billRef = useRef(null);
-  const [downloading, setDownloading] = useState(false);
-  const [printing, setPrinting] = useState(false);
-
-  const billOrder = order.orderNumber ? order : { ...order, orderNumber };
-  const orderTicketId =
-    billOrder.orderNumber ||
-    orderNumber ||
-    (billOrder._id ? String(billOrder._id).slice(-6).toUpperCase() : 'REC');
-
-  const handlePrintBill = async (e) => {
-    e.stopPropagation();
-    setPrinting(true);
-    try {
-      await printBillOrder(billOrder);
-    } finally {
-      setPrinting(false);
-    }
-  };
-
-  const handleDownloadBill = async (e) => {
-    e.stopPropagation();
-    if (!billRef.current) return;
-
-    setDownloading(true);
-    const toastId = toast.loading(`🖼️ Generating bill receipt image...`);
-
-    try {
-      const dataUrl = await toPng(billRef.current, {
-        quality: 0.98,
-        pixelRatio: 2,
-        backgroundColor: '#ffffff',
-        cacheBust: true,
-        filter: (node) => !node.classList?.contains('mo-bill-btn-wrap'),
-      });
-
-      const dynamicFileName = `DoodCafe_Bill_${orderTicketId}.png`;
-      const link = document.createElement('a');
-      link.download = dynamicFileName;
-      link.href = dataUrl;
-      link.click();
-
-      toast.success(`📥 ${dynamicFileName} downloaded successfully!`, { id: toastId });
-    } catch (err) {
-      console.error('[Download Bill Image Error]:', err);
-      toast.error('Failed to export bill image. Please try again.', { id: toastId });
-    } finally {
-      setDownloading(false);
-    }
-  };
-
-  return (
-    <div className="mo-bill" ref={billRef}>
-      <Bill order={billOrder} />
-
-      {/* Action Trigger Buttons */}
-      <div className="mo-bill-btn-wrap">
-        <button
-          type="button"
-          className="btn mo-bill-print-btn"
-          onClick={handlePrintBill}
-          disabled={printing}
-          title="Print Bill"
-        >
-          <Printer size={14} />
-          <span>{printing ? 'Preparing...' : 'Print Bill'}</span>
-        </button>
-
-        <button
-          type="button"
-          className="btn mo-bill-download-btn"
-          onClick={handleDownloadBill}
-          disabled={downloading}
-          title="Download Bill as PNG Image"
-        >
-          <Download size={14} />
-          <span>{downloading ? 'Exporting PNG...' : 'Download Bill'}</span>
-        </button>
-      </div>
-    </div>
-  );
-}
-
 /* ── Single order card ──────────────────────────────────────── */
 function OrderCard({ order, orderNumber }) {
   const [expanded, setExpanded] = useState(false);
   const meta = STATUS_META[order.status] || STATUS_META.pending;
   const num = order.orderNumber || orderNumber || 1;
+  const items = Array.isArray(order.items)
+    ? order.items
+    : typeof order.items === 'string'
+      ? (() => { try { return JSON.parse(order.items || '[]'); } catch { return []; } })()
+      : [];
   const date = new Date(order.createdAt).toLocaleDateString('en-IN', {
     day: 'numeric', month: 'short', year: 'numeric',
   });
@@ -186,8 +102,23 @@ function OrderCard({ order, orderNumber }) {
             </p>
           )}
 
-          {/* Bill Summary Block with Image Download Button */}
-          <BillSummary order={order} orderNumber={num} />
+          {/* Compact Order Items Summary */}
+          {items.length > 0 && (
+            <div className="space-y-1.5 bg-stone-50 border border-stone-200/70 rounded-xl p-3 text-xs">
+              {items.map((it, idx) => (
+                <div key={idx} className="flex items-center justify-between gap-2 text-stone-700 font-medium">
+                  <span>{it.name} × {it.quantity}</span>
+                  <span className="font-semibold text-stone-900">
+                    ₹{((Number(it.price) || 0) * (Number(it.quantity) || 1)).toFixed(2)}
+                  </span>
+                </div>
+              ))}
+              <div className="pt-1.5 mt-1.5 border-t border-stone-200 flex items-center justify-between font-bold text-stone-900">
+                <span>Total ({(order.paymentMode || 'cash').toUpperCase()})</span>
+                <span>₹{Number(order.totalAmount || 0).toFixed(2)}</span>
+              </div>
+            </div>
+          )}
 
           {/* Track CTA */}
           <div className="mo-card-actions">
