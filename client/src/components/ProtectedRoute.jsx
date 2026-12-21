@@ -127,30 +127,28 @@ export function ProtectedRoute({ children, adminOnly = false, staffOnly = false,
     }
   }, []);
 
+  const storedToken =
+    typeof localStorage !== 'undefined' ? localStorage.getItem('accessToken') : null;
+  const hasInvalidToken = isAuthenticated && !isStructurallyValidJwt(storedToken);
+
+  // Move clearAuth() out of synchronous render into useEffect so Zustand state
+  // never mutates during React's render phase.
+  useEffect(() => {
+    if (hydrated && hasInvalidToken) {
+      clearAuth();
+    }
+  }, [hydrated, hasInvalidToken, clearAuth]);
+
   // ── Guard 1: Wait for hydration ──────────────────────────────
   if (!hydrated) {
     return <AuthLoadingSpinner />;
   }
 
-  // ── Guard 2: Token structural validity ───────────────────────
+  // ── Guard 2 & 3: Token structural validity + Authentication check ──
   // Even if isAuthenticated is true in the store, check that a
   // structurally valid token actually exists in localStorage.
-  // An absent / tampered / expired-client-side token means the
-  // session is broken — purge all state and hard-redirect to login.
-  const storedToken = localStorage.getItem('accessToken');
-  if (isAuthenticated && !isStructurallyValidJwt(storedToken)) {
-    // Purge all faulty auth state synchronously before rendering anything.
-    clearAuth();
-    return (
-      <Navigate
-        to={`/login?redirect=${encodeURIComponent(location.pathname + location.search)}`}
-        replace
-      />
-    );
-  }
-
-  // ── Guard 3: Authentication check ───────────────────────────
-  if (!isAuthenticated) {
+  // An absent / tampered token redirects immediately while useEffect purges state.
+  if (hasInvalidToken || !isAuthenticated) {
     return (
       <Navigate
         to={`/login?redirect=${encodeURIComponent(location.pathname + location.search)}`}

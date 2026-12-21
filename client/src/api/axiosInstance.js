@@ -106,13 +106,18 @@ axiosInstance.interceptors.response.use(
         if (typeof window !== 'undefined') {
           window.dispatchEvent(new Event('doodcafe:auth-expired'));
         }
-        // Only redirect to login if user was attempting a protected operation
+        // Trigger clean SPA navigation (no full-page reload) when user was on a protected operation,
+        // and never redirect if already on /login so ServerWakeupLoader is not re-triggered.
         if (
-          originalRequest.url?.includes('/orders') ||
-          originalRequest.url?.includes('/admin') ||
-          originalRequest.url?.includes('/auth/me')
+          typeof window !== 'undefined' &&
+          window.location.pathname !== '/login' &&
+          (originalRequest.url?.includes('/orders') ||
+            originalRequest.url?.includes('/admin') ||
+            originalRequest.url?.includes('/auth/me'))
         ) {
-          window.location.href = '/login';
+          window.dispatchEvent(
+            new CustomEvent('doodcafe:auth-redirect', { detail: { to: '/login' } })
+          );
         }
         return Promise.reject(refreshError);
       } finally {
