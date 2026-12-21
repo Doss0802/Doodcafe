@@ -45,7 +45,7 @@ export default function OrderPlacedConfirmation({
   const [isUnlocked, setIsUnlocked] = useState(() => hasGrantedNotificationPermission());
   const [showNotificationAlert, setShowNotificationAlert] = useState(false);
   const [subscribing, setSubscribing] = useState(false);
-  const [permissionStatusNote, setPermissionStatusNote] = useState(''); // '' | 'denied' | 'dismissed' | 'ios_unsupported'
+  const [permissionStatusNote, setPermissionStatusNote] = useState(''); // '' | 'denied' | 'dismissed' | 'ios_unsupported' | 'subscribe_failed'
   const [downloading, setDownloading] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [printing, setPrinting] = useState(false);
@@ -79,7 +79,7 @@ export default function OrderPlacedConfirmation({
     setShowNotificationAlert(false);
     setPermissionStatusNote('');
 
-    if (granted && targetOrderId) {
+    if (granted) {
       rebindPushSubscriptionSilently('customer', targetOrderId);
     }
   }, [isOpen, targetOrderId]);
@@ -112,10 +112,11 @@ export default function OrderPlacedConfirmation({
     }
 
     setSubscribing(true);
+    let ok = false;
     try {
-      await subscribe('customer', targetOrderId);
+      ok = await subscribe('customer', targetOrderId);
     } catch (_) {
-      // Check live browser permission state below
+      ok = false;
     } finally {
       setSubscribing(false);
     }
@@ -123,13 +124,17 @@ export default function OrderPlacedConfirmation({
     const updatedPermission =
       typeof Notification !== 'undefined' ? Notification.permission : 'default';
 
-    if (updatedPermission === 'granted') {
+    if (ok && updatedPermission === 'granted') {
       setShowNotificationAlert(false);
       setPermissionStatusNote('');
       setIsUnlocked(true);
     } else if (updatedPermission === 'denied') {
       setShowNotificationAlert(false);
       setPermissionStatusNote('denied');
+    } else if (updatedPermission === 'granted') {
+      setShowNotificationAlert(false);
+      setPermissionStatusNote('subscribe_failed');
+      toast.error('Could not register push notifications (server VAPID key missing or network error). Please try again.');
     } else {
       setShowNotificationAlert(false);
       setPermissionStatusNote('dismissed');
@@ -283,6 +288,15 @@ export default function OrderPlacedConfirmation({
             {permissionStatusNote === 'dismissed' && (
               <div className="text-left text-xs bg-amber-50 border border-amber-200 text-amber-900 rounded-xl p-3">
                 Please click <strong>Allow</strong> on the notification prompt so we can alert you when your order is ready and unlock your bill.
+              </div>
+            )}
+
+            {permissionStatusNote === 'subscribe_failed' && (
+              <div className="text-left text-xs bg-rose-50 border border-rose-200 text-rose-900 rounded-xl p-3 flex items-start gap-2">
+                <AlertTriangle size={16} className="text-rose-600 shrink-0 mt-0.5" />
+                <span>
+                  Push notification registration failed due to a network error or missing server VAPID configuration. Tap <strong>Enable Notification</strong> to retry.
+                </span>
               </div>
             )}
 

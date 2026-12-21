@@ -24,11 +24,11 @@ const initAdminSocket = (io) => {
 
       const decoded = jwt.verify(token, process.env.JWT_ACCESS_SECRET);
       const user = await User.findByPk(decoded.id, {
-        attributes: ['id', 'name', 'role', 'isActive'],
+        attributes: ['id', 'name', 'role'],
       });
 
-      if (!user || !user.isActive) {
-        return next(new Error('User account not found or inactive'));
+      if (!user) {
+        return next(new Error('User account not found'));
       }
 
       if (!['admin', 'manager', 'staff'].includes(user.role)) {
@@ -67,11 +67,11 @@ const initAdminSocket = (io) => {
 
       const decoded = jwt.verify(token, process.env.JWT_ACCESS_SECRET);
       const user = await User.findByPk(decoded.id, {
-        attributes: ['id', 'name', 'role', 'isActive'],
+        attributes: ['id', 'name', 'role'],
       });
 
-      if (!user || !user.isActive) {
-        return next(new Error('User account not found or inactive'));
+      if (!user) {
+        return next(new Error('User account not found'));
       }
 
       socket.user = user;

@@ -76,19 +76,33 @@ export async function rebindPushSubscriptionSilently(role = 'customer', orderId 
       return;
     }
 
-    const reg = await navigator.serviceWorker.getRegistration('/');
-    if (!reg) return;
+    let reg = await navigator.serviceWorker.getRegistration('/');
+    if (!reg) {
+      reg = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+    }
+    await navigator.serviceWorker.ready;
 
-    const sub = await reg.pushManager.getSubscription();
-    if (!sub) return;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      const res = await axiosInstance.get('/push/public-key');
+      const publicKey = res?.data?.data?.publicKey;
+      if (!publicKey) return false;
+
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(publicKey),
+      });
+    }
 
     await axiosInstance.post('/push/subscribe', {
       subscription: sub.toJSON(),
       role: role || 'customer',
       orderId: orderId ? String(orderId) : null,
     });
+    return true;
   } catch (_) {
     // Non-fatal silent rebind
+    return false;
   }
 }
 
@@ -199,6 +213,7 @@ export function usePushSubscription(options = {}) {
 
         if (!publicKey) {
           setIsPushAvailable(false);
+          toast.error('Push notifications are not configured on the server right now.');
           setLoading(false);
           return false;
         }

@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { io } from 'socket.io-client';
 import toast from 'react-hot-toast';
 import SoundBanner from '../components/SoundBanner';
+import axiosInstance from '../api/axiosInstance';
 import useAuthStore from '../store/authStore';
 import { getSocketServerUrl } from '../pages/admin/adminSocket';
 import {
@@ -13,7 +14,9 @@ import {
   unlockAudio,
   shouldNotifyEvent,
   isAudioUnlocked,
+  isAudioBlocked,
   onAudioUnlock,
+  onAudioStatusChange,
   debugBellLog,
 } from '../utils/soundNotification';
 
@@ -70,86 +73,148 @@ const getOrderKey = (order) => {
  */
 export function useOrderBell(ordersInput, options = {}) {
   const { orderId = null, onOrderUpdate = null } = options;
-  const [soundBlocked, setSoundBlocked] = useState(() => !isAudioUnlocked());
+  const [soundBlocked, setSoundBlocked] = useState(
+    () => !isAudioUnlocked() || isAudioBlocked()
+  );
   const currentUserId = useAuthStore((s) => s.user?.id || s.user?._id || null);
   const initialCompletedIdsRef = useRef(new Set());
   const seenOrderKeysRef = useRef(new Set());
   const initialSeenRef = useRef(false);
+  const pendingBellOrderRef = useRef(null);
+  const inFlightBellKeysRef = useRef(new Set());
+  const toastedOrderKeysRef = useRef(new Set());
+  const lastAuthRefreshAttemptRef = useRef(0);
   const onOrderUpdateRef = useRef(onOrderUpdate);
 
   useEffect(() => {
     onOrderUpdateRef.current = onOrderUpdate;
   }, [onOrderUpdate]);
 
+  const replayPendingBell = useCallback(async () => {
+    const pending = pendingBellOrderRef.current;
+    if (!pending) return;
+
+    const pendingKey = getOrderKey(pending);
+    if (!pendingKey || inFlightBellKeysRef.current.has(pendingKey)) return;
+
+    pendingBellOrderRef.current = null;
+    inFlightBellKeysRef.current.add(pendingKey);
+    try {
+      const played = await playBellSound(1);
+      if (played) {
+        recordOrderNotified(pending);
+        shouldNotifyEvent(pendingKey, 'completed');
+        setSoundBlocked(false);
+        debugBellLog('replayed_pending_order_completed', {
+          orderId: pendingKey,
+          orderNumber: pending.orderNumber || pending.billNumber,
+        });
+      } else {
+        pendingBellOrderRef.current = pending;
+        setSoundBlocked(true);
+      }
+    } finally {
+      inFlightBellKeysRef.current.delete(pendingKey);
+    }
+  }, []);
+
   // Unlock audio via user gesture
   const enableSound = useCallback(() => {
     unlockAudio().then((ok) => {
-      if (ok) setSoundBlocked(false);
+      if (ok) {
+        setSoundBlocked(false);
+        replayPendingBell();
+      }
     });
-  }, []);
+  }, [replayPendingBell]);
 
-  // Stay synced when audio is unlocked anywhere (e.g. page tap, Notify me button, SoundBanner)
+  // Stay synced when audio is unlocked or blocked anywhere (page tap, SoundBanner, SW push)
   useEffect(() => {
-    if (isAudioUnlocked()) {
-      setSoundBlocked(false);
-      return;
-    }
+    setSoundBlocked(!isAudioUnlocked() || isAudioBlocked());
 
-    const unsubscribe = onAudioUnlock(() => {
+    const unsubscribeStatus = onAudioStatusChange(({ unlocked, blocked }) => {
+      setSoundBlocked(!unlocked || blocked);
+    });
+
+    const unsubscribeUnlock = onAudioUnlock(() => {
       setSoundBlocked(false);
+      replayPendingBell();
     });
 
     const gestureEvents = ['pointerdown', 'click', 'touchend', 'keydown'];
     const handleFirstGesture = () => {
-      enableSound();
+      if (!isAudioUnlocked() || isAudioBlocked() || pendingBellOrderRef.current) {
+        enableSound();
+      }
     };
     gestureEvents.forEach((ev) =>
       window.addEventListener(ev, handleFirstGesture, { passive: true })
     );
 
     return () => {
-      unsubscribe();
+      unsubscribeStatus();
+      unsubscribeUnlock();
       gestureEvents.forEach((ev) =>
         window.removeEventListener(ev, handleFirstGesture)
       );
     };
-  }, [enableSound]);
+  }, [enableSound, replayPendingBell]);
 
-  // Dispatch full notification sequence: single bell + vibration + toast
+  // Dispatch full notification sequence: playBellSound BEFORE recording notified/dedupe
   const triggerOrderNotification = useCallback(async (order) => {
     if (!order) return;
 
-    const orderId = order.id || order._id || order.orderNumber;
-    // Immediately record in localStorage so reload/reconnect never replays it
-    recordOrderNotified(order);
+    const targetOrderId = order.id || order._id || order.orderNumber;
+    const orderKey = getOrderKey(order);
+    if (!orderKey) return;
 
-    if (!shouldNotifyEvent(orderId, 'completed')) {
-      debugBellLog('skipped_recent_dedupe', { orderId });
+    if (isOrderNotified(order) || inFlightBellKeysRef.current.has(orderKey)) {
       return;
     }
 
-    // Play bell sound once
-    const played = await playBellSound(1);
-    setSoundBlocked(!played);
-    debugBellLog(played ? 'played_order_completed' : 'skipped_audio_blocked', {
-      orderId,
-      orderNumber: order.orderNumber || order.billNumber,
-      status: order.status,
-    });
-
-    // Vibrate on supported mobile phones
+    inFlightBellKeysRef.current.add(orderKey);
     try {
-      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-        navigator.vibrate([200, 100, 200]);
-      }
-    } catch (_) {}
+      const played = await playBellSound(1);
 
-    // In-page Toast with order number
-    const toastMsg = getOrderCompletedToastMessage(order);
-    toast.success(toastMsg, {
-      duration: 6000,
-      icon: '🔔',
-    });
+      if (played) {
+        pendingBellOrderRef.current = null;
+        setSoundBlocked(false);
+        recordOrderNotified(order);
+        shouldNotifyEvent(targetOrderId, 'completed');
+        debugBellLog('played_order_completed', {
+          orderId: targetOrderId,
+          orderNumber: order.orderNumber || order.billNumber,
+          status: order.status,
+        });
+      } else {
+        // Autoplay blocked: keep pending for replay on first unlock/gesture; do NOT mark notified yet
+        pendingBellOrderRef.current = order;
+        setSoundBlocked(true);
+        debugBellLog('skipped_audio_blocked', {
+          orderId: targetOrderId,
+          orderNumber: order.orderNumber || order.billNumber,
+          status: order.status,
+        });
+      }
+
+      // Vibrate & toast once per order even if autoplay was blocked
+      if (!toastedOrderKeysRef.current.has(orderKey)) {
+        toastedOrderKeysRef.current.add(orderKey);
+        try {
+          if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+            navigator.vibrate([200, 100, 200]);
+          }
+        } catch (_) {}
+
+        const toastMsg = getOrderCompletedToastMessage(order);
+        toast.success(toastMsg, {
+          duration: 6000,
+          icon: '🔔',
+        });
+      }
+    } finally {
+      inFlightBellKeysRef.current.delete(orderKey);
+    }
   }, []);
 
   // Monitor order(s) for status transition to completed
@@ -215,23 +280,60 @@ export function useOrderBell(ordersInput, options = {}) {
     });
   }, [ordersInput, currentUserId, triggerOrderNotification]);
 
-  // Real-time customer Socket.io listener (/customer namespace) for instant status updates
+  // Real-time customer Socket.io listener (/customer namespace) with dynamic JWT auth & refresh
   useEffect(() => {
-    const token = typeof localStorage !== 'undefined' ? localStorage.getItem('accessToken') : null;
-    if (!token) return;
+    const initialToken =
+      typeof localStorage !== 'undefined' ? localStorage.getItem('accessToken') : null;
+    if (!initialToken) return;
 
     const socket = io(`${getSocketServerUrl()}/customer`, {
       path: '/socket.io',
       transports: ['websocket', 'polling'],
-      reconnectionAttempts: 10,
+      reconnection: true,
+      reconnectionAttempts: Infinity,
       reconnectionDelay: 2000,
+      reconnectionDelayMax: 15000,
       withCredentials: true,
-      auth: { token },
+      auth: (cb) => {
+        const latestToken =
+          typeof localStorage !== 'undefined' ? localStorage.getItem('accessToken') : null;
+        cb({ token: latestToken });
+      },
     });
 
     const handleConnect = () => {
       if (orderId) {
         socket.emit('join-order', orderId);
+      }
+    };
+
+    const handleConnectError = async (err) => {
+      const msg = String(err?.message || '').toLowerCase();
+      if (msg.includes('expired') || msg.includes('invalid') || msg.includes('authentication')) {
+        const now = Date.now();
+        if (now - lastAuthRefreshAttemptRef.current < 10000) return;
+        lastAuthRefreshAttemptRef.current = now;
+        try {
+          await axiosInstance.get('/auth/me');
+          const refreshedToken =
+            typeof localStorage !== 'undefined' ? localStorage.getItem('accessToken') : null;
+          socket.auth = (cb) => cb({ token: refreshedToken });
+          if (!socket.connected) {
+            socket.connect();
+          }
+        } catch {
+          // Handled by axiosInstance (dispatches doodcafe:auth-expired if session expired)
+        }
+      }
+    };
+
+    const handleTokenRefreshed = (e) => {
+      const newToken =
+        e?.detail ||
+        (typeof localStorage !== 'undefined' ? localStorage.getItem('accessToken') : null);
+      socket.auth = (cb) => cb({ token: newToken });
+      if (!socket.connected) {
+        socket.connect();
       }
     };
 
@@ -263,14 +365,18 @@ export function useOrderBell(ordersInput, options = {}) {
     };
 
     socket.on('connect', handleConnect);
+    socket.on('connect_error', handleConnectError);
     socket.on('order-status-updated', handleStatusUpdated);
+    window.addEventListener('doodcafe:token-refreshed', handleTokenRefreshed);
 
     return () => {
       if (orderId) {
         socket.emit('leave-order', orderId);
       }
       socket.off('connect', handleConnect);
+      socket.off('connect_error', handleConnectError);
       socket.off('order-status-updated', handleStatusUpdated);
+      window.removeEventListener('doodcafe:token-refreshed', handleTokenRefreshed);
       socket.disconnect();
     };
   }, [orderId, currentUserId, triggerOrderNotification]);

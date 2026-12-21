@@ -132,9 +132,11 @@ export default function Checkout() {
         } catch (_) {}
       }
 
+      const resolvedOrderUuid = fullOrder?.id || fullOrder?._id || dbOrderId || null;
+
       const invoicePayload = {
-        id: fullOrder?.id || fullOrder?._id || dbOrderId || statusData.orderId,
-        _id: fullOrder?._id || fullOrder?.id || dbOrderId || statusData.orderId,
+        id: resolvedOrderUuid,
+        _id: resolvedOrderUuid,
         orderNumber: fullOrder?.orderNumber || statusData.orderId,
         billNumber: fullOrder?.billNumber,
         tableNumber: resolvedTable || fullOrder?.tableNumber,
