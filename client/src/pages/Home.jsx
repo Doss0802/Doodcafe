@@ -1,8 +1,10 @@
-import { useEffect, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { UtensilsCrossed, ShoppingBag, Bike, CalendarDays, BookOpen, ArrowRight } from 'lucide-react';
 import axiosInstance from '../api/axiosInstance';
 import HeroOffersBadge from '../components/HeroOffersBadge';
+import InstallAppModal from '../components/InstallAppModal';
+import usePwaInstall from '../hooks/usePwaInstall';
 
 import cafeLogo from '../images/cafe_logo.png';
 
@@ -31,6 +33,30 @@ const HIGHLIGHTS = [
 /* ═══════════════════════════════════════════════════════════ */
 export default function Home() {
   const rowRef = useRef(null);
+  const navigate = useNavigate();
+  const { isStandalone, isIOSDevice, canPromptInstall, promptInstall } = usePwaInstall();
+  const [pendingAction, setPendingAction] = useState(null);
+
+  const handleAppActionClick = (e, action) => {
+    if (!isStandalone) {
+      e.preventDefault();
+      setPendingAction(action);
+      return;
+    }
+    if (action.orderType) {
+      try { sessionStorage.setItem('doodcafe_order_type', action.orderType); } catch {}
+    }
+  };
+
+  const handleContinueOnBrowser = () => {
+    const action = pendingAction;
+    setPendingAction(null);
+    if (!action) return;
+    if (action.orderType) {
+      try { sessionStorage.setItem('doodcafe_order_type', action.orderType); } catch {}
+    }
+    navigate(action.route);
+  };
 
   useEffect(() => {
     document.title = 'Dood Cafe — Mix of Premium & Desi Feel';
@@ -113,9 +139,13 @@ export default function Home() {
                 <div className="hero-order-row">
                   <Link
                     to="/menu?type=dinein"
-                    onClick={() => {
-                      try { sessionStorage.setItem('doodcafe_order_type', 'dine-in'); } catch {}
-                    }}
+                    onClick={(e) =>
+                      handleAppActionClick(e, {
+                        route: '/menu?type=dinein',
+                        orderType: 'dine-in',
+                        label: 'Dine-in',
+                      })
+                    }
                     className="hero-btn hero-btn-gold"
                   >
                     <UtensilsCrossed className="hero-btn-icon" size={19} />
@@ -124,9 +154,13 @@ export default function Home() {
 
                   <Link
                     to="/menu?type=takeaway"
-                    onClick={() => {
-                      try { sessionStorage.setItem('doodcafe_order_type', 'takeaway'); } catch {}
-                    }}
+                    onClick={(e) =>
+                      handleAppActionClick(e, {
+                        route: '/menu?type=takeaway',
+                        orderType: 'takeaway',
+                        label: 'Takeaway',
+                      })
+                    }
                     className="hero-btn hero-btn-gold"
                   >
                     <ShoppingBag className="hero-btn-icon" size={19} />
@@ -135,9 +169,13 @@ export default function Home() {
 
                   <Link
                     to="/menu?type=delivery"
-                    onClick={() => {
-                      try { sessionStorage.setItem('doodcafe_order_type', 'delivery'); } catch {}
-                    }}
+                    onClick={(e) =>
+                      handleAppActionClick(e, {
+                        route: '/menu?type=delivery',
+                        orderType: 'delivery',
+                        label: 'Online Order',
+                      })
+                    }
                     className="hero-btn hero-btn-gold"
                   >
                     <Bike className="hero-btn-icon" size={19} />
@@ -149,6 +187,13 @@ export default function Home() {
                 <div className="hero-secondary-row">
                   <Link
                     to="/book-events"
+                    onClick={(e) =>
+                      handleAppActionClick(e, {
+                        route: '/book-events',
+                        orderType: null,
+                        label: 'Book Events',
+                      })
+                    }
                     className="hero-btn hero-btn-glass"
                   >
                     <CalendarDays className="hero-btn-icon" size={18} />
@@ -242,6 +287,16 @@ export default function Home() {
           </Link>
         </div>
       </section>
+
+      <InstallAppModal
+        isOpen={Boolean(pendingAction)}
+        actionLabel={pendingAction?.label || ''}
+        isIOSDevice={isIOSDevice}
+        canPromptInstall={canPromptInstall}
+        onPromptInstall={promptInstall}
+        onContinueWeb={handleContinueOnBrowser}
+        onClose={() => setPendingAction(null)}
+      />
     </main>
   );
 }
