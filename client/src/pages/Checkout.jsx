@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { CreditCard, MessageSquare, CheckCircle, Package, MapPin, Navigation, ExternalLink, User, Utensils } from 'lucide-react';
 import useCartStore from '../store/cartStore';
@@ -99,6 +99,11 @@ export default function Checkout() {
   // Post-order Confirmation & Unified Invoice Modal State
   const [showConfirmationModal, setShowConfirmationModal] = useState(false);
   const [invoiceData, setInvoiceData] = useState(null);
+  const isNavigatingToTrackingRef = useRef(false);
+
+  const handleBeforeNavigateToTracking = useCallback(() => {
+    isNavigatingToTrackingRef.current = true;
+  }, []);
 
   useEffect(() => {
     document.title = 'Checkout & Live Location — Dood Cafe';
@@ -153,6 +158,7 @@ export default function Checkout() {
       };
 
       setInvoiceData(invoicePayload);
+      isNavigatingToTrackingRef.current = false;
       setShowConfirmationModal(true);
       clearCart();
       setIdempotencyKey(crypto.randomUUID());
@@ -240,6 +246,7 @@ export default function Checkout() {
 
   // ── Redirect to /menu if cart is empty, keeping all query params ──
   useEffect(() => {
+    if (isNavigatingToTrackingRef.current) return;
     const currentParams = new URLSearchParams(window.location.search);
     const hasIncomingPayment = Boolean(searchParams.get('orderId') || currentParams.get('orderId'));
     if (items.length === 0 && !showConfirmationModal && !hasIncomingPayment) {
@@ -501,6 +508,7 @@ export default function Checkout() {
       };
 
       setInvoiceData(invoicePayload);
+      isNavigatingToTrackingRef.current = false;
       setShowConfirmationModal(true);
       clearCart();
       setIdempotencyKey(crypto.randomUUID());
@@ -516,7 +524,7 @@ export default function Checkout() {
   const mapEmbedUrl = `https://maps.google.com/maps?q=${coordinates.lat},${coordinates.lng}&hl=en&z=13&output=embed`;
   const externalMapsLink = `https://www.google.com/maps?q=${coordinates.lat},${coordinates.lng}`;
 
-  if (items.length === 0 && !showConfirmationModal) {
+  if (items.length === 0 && !showConfirmationModal && !isNavigatingToTrackingRef.current) {
     return null;
   }
 
@@ -997,7 +1005,7 @@ export default function Checkout() {
       <OrderPlacedConfirmation
         isOpen={showConfirmationModal}
         orderData={invoiceData}
-        onClose={() => setShowConfirmationModal(false)}
+        onBeforeNavigateToTracking={handleBeforeNavigateToTracking}
       />
     </main>
   );

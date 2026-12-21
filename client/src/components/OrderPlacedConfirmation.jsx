@@ -26,7 +26,7 @@ import './OrderPlacedConfirmation.css';
 export default function OrderPlacedConfirmation({
   isOpen,
   orderData,
-  onClose,
+  onBeforeNavigateToTracking,
 }) {
   const navigate = useNavigate();
   const invoiceRef = useRef(null);
@@ -41,6 +41,7 @@ export default function OrderPlacedConfirmation({
   const [step, setStep] = useState('preparing'); // 'preparing' | 'notification_gate' | 'invoice_view'
   const [showNotificationAlert, setShowNotificationAlert] = useState(false);
   const [subscribing, setSubscribing] = useState(false);
+  const [unsupportedUnlocked, setUnsupportedUnlocked] = useState(false);
   const [permissionStatusNote, setPermissionStatusNote] = useState(''); // '' | 'denied' | 'dismissed' | 'ios_unsupported'
   const [downloading, setDownloading] = useState(false);
   const [sharing, setSharing] = useState(false);
@@ -66,15 +67,17 @@ export default function OrderPlacedConfirmation({
       setStep('preparing');
       setShowNotificationAlert(false);
       setSubscribing(false);
+      setUnsupportedUnlocked(false);
       setPermissionStatusNote('');
       return;
     }
     setStep('preparing');
     setShowNotificationAlert(false);
+    setUnsupportedUnlocked(false);
     setPermissionStatusNote('');
   }, [isOpen, targetOrderId]);
 
-  // Step 1 ('preparing'): 1.5s celebration delay -> 'invoice_view' if granted, else 'notification_gate'
+  // Step 1 ('preparing'): 1.5s delay -> ONLY 'invoice_view' if Notification.permission === 'granted', else 'notification_gate'
   useEffect(() => {
     if (!isOpen || step !== 'preparing') return;
 
@@ -86,6 +89,7 @@ export default function OrderPlacedConfirmation({
         if (targetOrderId) {
           rebindPushSubscriptionSilently('customer', targetOrderId);
         }
+        setShowNotificationAlert(false);
         setStep('invoice_view');
       } else {
         setStep('notification_gate');
@@ -105,11 +109,22 @@ export default function OrderPlacedConfirmation({
   if (!isOpen || !orderData) return null;
 
   const busy = subscribing || pushLoading;
+  const livePermission =
+    typeof Notification !== 'undefined' ? Notification.permission : 'default';
+  const canRenderInvoice =
+    step === 'invoice_view' && (livePermission === 'granted' || unsupportedUnlocked);
 
   // Strict Guard: View Bill is locked during 'preparing' and 'notification_gate'
   const handleViewBillClick = () => {
     if (step === 'preparing' || step === 'notification_gate') {
       setShowNotificationAlert(true);
+    }
+  };
+
+  const handleBackFromAlert = () => {
+    setShowNotificationAlert(false);
+    if (step === 'preparing') {
+      setStep('notification_gate');
     }
   };
 
@@ -119,6 +134,7 @@ export default function OrderPlacedConfirmation({
     // Unsupported browser or iOS non-standalone: show Add-to-Home-Screen / unsupported hint and unlock after acknowledgement
     if (!isSupported || isIosNonStandalone) {
       setShowNotificationAlert(false);
+      setStep('notification_gate');
       if (isIosNonStandalone) {
         await subscribe('customer', targetOrderId).catch(() => false);
       }
@@ -135,18 +151,20 @@ export default function OrderPlacedConfirmation({
       setSubscribing(false);
     }
 
-    const livePerm =
+    const updatedPermission =
       typeof Notification !== 'undefined' ? Notification.permission : 'default';
 
-    if (livePerm === 'granted') {
+    if (updatedPermission === 'granted') {
       setShowNotificationAlert(false);
       setPermissionStatusNote('');
       setStep('invoice_view');
-    } else if (livePerm === 'denied') {
+    } else if (updatedPermission === 'denied') {
       setShowNotificationAlert(false);
+      setStep('notification_gate');
       setPermissionStatusNote('denied');
     } else {
       setShowNotificationAlert(false);
+      setStep('notification_gate');
       setPermissionStatusNote('dismissed');
     }
   };
@@ -154,6 +172,7 @@ export default function OrderPlacedConfirmation({
   const handleAcknowledgeUnsupported = () => {
     setShowNotificationAlert(false);
     setPermissionStatusNote('');
+    setUnsupportedUnlocked(true);
     setStep('invoice_view');
   };
 
@@ -244,8 +263,8 @@ export default function OrderPlacedConfirmation({
   };
 
   const handleProceedToTracking = () => {
-    if (onClose) onClose();
-    navigate(targetOrderId ? `/orders/${targetOrderId}` : '/orders');
+    onBeforeNavigateToTracking?.();
+    navigate(targetOrderId ? `/orders/${targetOrderId}` : '/orders', { replace: true });
   };
 
   return (
@@ -253,22 +272,22 @@ export default function OrderPlacedConfirmation({
       className="dood-confirm-overlay"
       role="dialog"
       aria-modal="true"
-      aria-labelledby={step === 'invoice_view' ? 'invoice-modal-title' : 'order-placed-title'}
+      aria-labelledby={canRenderInvoice ? 'invoice-modal-title' : 'order-placed-title'}
     >
-      {step === 'invoice_view' ? (
+      {canRenderInvoice ? (
         /* ── Step 3: Thermal Receipt & Action Buttons ── */
         <div className="dood-invoice-container">
           <div className="invoice-modal-header">
             <div className="invoice-modal-header-badge">
-              <CheckCircle2 size={20} className="text-emerald-500" />
-              <span id="invoice-modal-title">Order Confirmed &amp; Invoice Generated</span>
+              <Receipt size={20} className="text-amber-600" />
+              <span id="invoice-modal-title">Order Invoice</span>
             </div>
             <button
               type="button"
               className="invoice-close-btn"
               onClick={handleProceedToTracking}
-              title="Close and go to Live Order Tracking"
-              aria-label="Close invoice modal"
+              title="Proceed to Live Order Tracking"
+              aria-label="Proceed to Live Order Tracking"
             >
               <X size={18} />
             </button>
@@ -486,11 +505,12 @@ export default function OrderPlacedConfirmation({
 
               <button
                 type="button"
-                onClick={() => setShowNotificationAlert(false)}
+                id="alert-back-btn"
+                onClick={handleBackFromAlert}
                 disabled={busy}
-                className="w-full py-2 text-xs font-bold text-stone-500 hover:text-stone-800 transition cursor-pointer"
+                className="clay-btn clay-light w-full py-2.5 min-h-[44px] text-xs font-bold text-stone-700 border border-stone-200"
               >
-                Close
+                Back
               </button>
             </div>
           </div>
