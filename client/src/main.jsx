@@ -15,6 +15,9 @@ createRoot(document.getElementById('root')).render(
 // Register Service Worker for Web Push notifications
 if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
+    navigator.serviceWorker
+      .register('/sw.js', { scope: '/' })
+      .then((reg) => reg.update().catch(() => {}))
+      .catch(() => {});
   });
 }

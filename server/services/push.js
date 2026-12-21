@@ -5,9 +5,14 @@ const logger = require('../utils/logger');
 
 let pushEnabled = false;
 
-const publicKey = process.env.VAPID_PUBLIC_KEY;
-const privateKey = process.env.VAPID_PRIVATE_KEY;
-const subject = process.env.VAPID_SUBJECT || 'mailto:admin@doodcafe.com';
+const publicKey = process.env.VAPID_PUBLIC_KEY?.trim();
+const privateKey = process.env.VAPID_PRIVATE_KEY?.trim();
+const rawSubject = (process.env.VAPID_SUBJECT || 'mailto:admin@doodcafe.com').trim();
+const subject = /^(mailto:|https:\/\/)/i.test(rawSubject)
+  ? rawSubject
+  : /^http:\/\//i.test(rawSubject)
+    ? rawSubject.replace(/^http:\/\//i, 'https://')
+    : `mailto:${rawSubject}`;
 
 if (publicKey && privateKey) {
   try {
@@ -23,10 +28,14 @@ if (publicKey && privateKey) {
 
 /**
  * Send a notification payload to a single PushSubscription record.
- * Automatically cleans up expired/unregistered subscriptions (HTTP 404/410).
+ * Automatically cleans up expired/unregistered (404/410) or VAPID-mismatched (400/401/403) subscriptions.
  */
 const sendToSubscription = async (sub, payloadStr) => {
-  if (!pushEnabled || !sub) return;
+  if (!pushEnabled) {
+    logger.warn('[Push] sendToSubscription skipped because Web Push is disabled (missing/invalid VAPID keys).');
+    return;
+  }
+  if (!sub) return;
 
   try {
     const pushSub = {
@@ -42,14 +51,26 @@ const sendToSubscription = async (sub, payloadStr) => {
       urgency: 'high',
     });
   } catch (err) {
-    if (err.statusCode === 404 || err.statusCode === 410) {
-      // Endpoint is no longer valid; delete subscription
+    const statusCode = err?.statusCode;
+    const bodyText = typeof err?.body === 'string' ? err.body : JSON.stringify(err?.body || '');
+    const isStaleOrVapidMismatch =
+      statusCode === 404 ||
+      statusCode === 410 ||
+      statusCode === 400 ||
+      statusCode === 401 ||
+      statusCode === 403;
+
+    if (isStaleOrVapidMismatch) {
+      logger.warn(
+        `[Push] Removing stale/mismatched subscription (status=${statusCode}) ${sub.endpoint?.slice(0, 40)}...: ${err.message} | body=${bodyText}`
+      );
       try {
         await sub.destroy();
-        logger.info(`[Push] Removed expired subscription ${sub.endpoint?.slice(0, 30)}...`);
-      } catch (_) { }
+      } catch (_) {}
     } else {
-      logger.warn(`[Push] Delivery error for ${sub.endpoint?.slice(0, 30)}...: ${err.message}`);
+      logger.warn(
+        `[Push] Delivery error (status=${statusCode || 'unknown'}) for ${sub.endpoint?.slice(0, 40)}...: ${err.message} | body=${bodyText}`
+      );
     }
   }
 };
@@ -60,7 +81,10 @@ const sendToSubscription = async (sub, payloadStr) => {
  * @param {Object} payload - Notification payload object
  */
 const sendToRoles = async (roles = ['admin', 'manager', 'staff'], payload = {}) => {
-  if (!pushEnabled) return;
+  if (!pushEnabled) {
+    logger.warn('[Push] sendToRoles skipped because Web Push is disabled (missing/invalid VAPID keys).');
+    return;
+  }
 
   try {
     const payloadStr = JSON.stringify(payload);
@@ -70,7 +94,10 @@ const sendToRoles = async (roles = ['admin', 'manager', 'staff'], payload = {}) 
       },
     });
 
-    if (!subscriptions || subscriptions.length === 0) return;
+    if (!subscriptions || subscriptions.length === 0) {
+      logger.warn(`[Push] sendToRoles: 0 subscriptions matched roles [${roles.join(', ')}].`);
+      return;
+    }
 
     await Promise.allSettled(
       subscriptions.map((sub) => sendToSubscription(sub, payloadStr))
@@ -88,7 +115,10 @@ const sendToRoles = async (roles = ['admin', 'manager', 'staff'], payload = {}) 
  * @param {string} [orderId] - Optional order ID for guest orders
  */
 const sendToUser = async (userId, payload = {}, orderId = null) => {
-  if (!pushEnabled) return;
+  if (!pushEnabled) {
+    logger.warn('[Push] sendToUser skipped because Web Push is disabled (missing/invalid VAPID keys).');
+    return;
+  }
 
   try {
     const payloadStr = JSON.stringify(payload);
@@ -101,7 +131,10 @@ const sendToUser = async (userId, payload = {}, orderId = null) => {
       whereConditions.push({ orderId: String(orderId) });
     }
 
-    if (whereConditions.length === 0) return;
+    if (whereConditions.length === 0) {
+      logger.warn('[Push] sendToUser skipped: neither userId nor orderId provided.');
+      return;
+    }
 
     const subscriptions = await PushSubscription.findAll({
       where: {
@@ -109,7 +142,10 @@ const sendToUser = async (userId, payload = {}, orderId = null) => {
       },
     });
 
-    if (!subscriptions || subscriptions.length === 0) return;
+    if (!subscriptions || subscriptions.length === 0) {
+      logger.warn(`[Push] sendToUser: 0 subscriptions matched userId=${userId || 'none'} orderId=${orderId || 'none'}.`);
+      return;
+    }
 
     await Promise.allSettled(
       subscriptions.map((sub) => sendToSubscription(sub, payloadStr))
@@ -154,8 +190,8 @@ const notifyStaffNewOrder = async (order) => {
     const payload = {
       title: 'Dood Cafe — New Order',
       body: `New order ${orderNum} · ${typeLabel} · ${itemCount} ${itemCount === 1 ? 'item' : 'items'}`,
-      icon: '/cafe_logo.png',
-      badge: '/cafe_logo.png',
+      icon: '/icon-192.png',
+      badge: '/badge-96.png',
       tag: `${order.id || order.orderNumber}-new_order`,
       data: {
         url: '/staff/orders',
@@ -204,8 +240,8 @@ const notifyCustomerOrderCompleted = async (order, previousStatus = null) => {
     const payload = {
       title: 'Dood Cafe — Order Completed',
       body,
-      icon: '/cafe_logo.png',
-      badge: '/cafe_logo.png',
+      icon: '/icon-192.png',
+      badge: '/badge-96.png',
       tag: `${orderKey}-completed`,
       data: {
         url: `/orders/${orderKey}`,

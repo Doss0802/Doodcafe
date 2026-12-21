@@ -14,6 +14,49 @@ function urlBase64ToUint8Array(base64String) {
   return outputArray;
 }
 
+function vapidKeysMatch(existingKeyBuffer, expectedBytes) {
+  if (!existingKeyBuffer || !expectedBytes) return false;
+  const existingBytes = new Uint8Array(existingKeyBuffer);
+  if (existingBytes.length !== expectedBytes.length) return false;
+  for (let i = 0; i < existingBytes.length; i += 1) {
+    if (existingBytes[i] !== expectedBytes[i]) return false;
+  }
+  return true;
+}
+
+async function ensurePushSubscriptionForKey(reg, publicKey) {
+  const convertedKey = urlBase64ToUint8Array(publicKey);
+  let existingSub = await reg.pushManager.getSubscription();
+
+  if (existingSub) {
+    const existingAppServerKey = existingSub.options?.applicationServerKey;
+    if (!existingAppServerKey || vapidKeysMatch(existingAppServerKey, convertedKey)) {
+      return existingSub;
+    }
+    await existingSub.unsubscribe().catch(() => {});
+    existingSub = null;
+  }
+
+  try {
+    return await reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: convertedKey,
+    });
+  } catch (err) {
+    if (err?.name === 'InvalidStateError') {
+      const staleSub = await reg.pushManager.getSubscription();
+      if (staleSub) {
+        await staleSub.unsubscribe().catch(() => {});
+      }
+      return await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: convertedKey,
+      });
+    }
+    throw err;
+  }
+}
+
 const isIOS = () => {
   if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
   const ua = navigator.userAgent || '';
@@ -82,17 +125,11 @@ export async function rebindPushSubscriptionSilently(role = 'customer', orderId 
     }
     await navigator.serviceWorker.ready;
 
-    let sub = await reg.pushManager.getSubscription();
-    if (!sub) {
-      const res = await axiosInstance.get('/push/public-key');
-      const publicKey = res?.data?.data?.publicKey;
-      if (!publicKey) return false;
+    const res = await axiosInstance.get('/push/public-key');
+    const publicKey = res?.data?.data?.publicKey;
+    if (!publicKey) return false;
 
-      sub = await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(publicKey),
-      });
-    }
+    const sub = await ensurePushSubscriptionForKey(reg, publicKey);
 
     await axiosInstance.post('/push/subscribe', {
       subscription: sub.toJSON(),
@@ -219,11 +256,7 @@ export function usePushSubscription(options = {}) {
         }
         setIsPushAvailable(true);
 
-        const convertedKey = urlBase64ToUint8Array(publicKey);
-        const sub = await reg.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: convertedKey,
-        });
+        const sub = await ensurePushSubscriptionForKey(reg, publicKey);
 
         // Register subscription with backend
         await axiosInstance.post('/push/subscribe', {

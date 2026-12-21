@@ -8,17 +8,28 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('push', (event) => {
+  const defaultBody = 'You have an update from Dood Cafe.';
   let data = {};
-  try {
-    data = event.data ? event.data.json() : {};
-  } catch (_) {
-    data = {
-      title: 'Dood Cafe',
-      body: event.data ? event.data.text() : 'You have an update from Dood Cafe.',
-    };
+  if (event.data) {
+    try {
+      const parsed = event.data.json();
+      data = parsed && typeof parsed === 'object' ? parsed : { body: String(parsed ?? '') };
+    } catch (_) {
+      let textBody = defaultBody;
+      try {
+        textBody = event.data.text() || defaultBody;
+      } catch (__) {
+        textBody = defaultBody;
+      }
+      data = {
+        title: 'Dood Cafe',
+        body: textBody,
+      };
+    }
   }
 
   const title = data.title || 'Dood Cafe';
+  const body = data.body || defaultBody;
   const orderId = data.orderId || data.id || '';
   const orderType = data.orderType || '';
   const kind = data.kind || 'alert';
@@ -26,10 +37,12 @@ self.addEventListener('push', (event) => {
   const url = data.url || (data.data && data.data.url) || '/';
 
   const options = {
-    body: data.body || '',
-    icon: data.icon || '/cafe_logo.png',
-    badge: data.badge || '/cafe_logo.png',
-    tag: tag,
+    body,
+    icon: data.icon || '/icon-192.png',
+    badge: data.badge || '/badge-96.png',
+    vibrate: [200, 100, 200],
+    requireInteraction: true,
+    tag,
     renotify: true,
     data: {
       url,
@@ -39,8 +52,22 @@ self.addEventListener('push', (event) => {
     },
   };
 
-  // Safari and Chrome require showNotification to be called inside waitUntil
-  const showNotificationPromise = self.registration.showNotification(title, options);
+  // Safari and Chrome require showNotification to be called inside waitUntil;
+  // retry with text-only options if icon/badge fetch fails so waitUntil never rejects.
+  const showNotificationPromise = self.registration
+    .showNotification(title, options)
+    .catch(() =>
+      self.registration
+        .showNotification(title, {
+          body: options.body,
+          vibrate: options.vibrate,
+          requireInteraction: options.requireInteraction,
+          tag: options.tag,
+          renotify: true,
+          data: options.data,
+        })
+        .catch(() => {})
+    );
 
   // Notify active foreground/background tabs via postMessage so sound & in-page toast can trigger
   const broadcastPromise = self.clients
