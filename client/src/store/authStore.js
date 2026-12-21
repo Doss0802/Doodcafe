@@ -49,13 +49,29 @@ const useAuthStore = create(
       },
 
       logout: async () => {
-        try {
-          await unsubscribePushSilently();
-          await axiosInstance.post('/auth/logout');
-        } finally {
+        const token =
+          (typeof localStorage !== 'undefined' ? localStorage.getItem('accessToken') : null) ||
+          get().accessToken;
+
+        // Clear client auth immediately so UI and route guards never freeze waiting on network calls
+        if (typeof localStorage !== 'undefined') {
           localStorage.removeItem('accessToken');
-          set({ user: null, accessToken: null, isAuthenticated: false });
         }
+        set({ user: null, accessToken: null, isAuthenticated: false });
+
+        // Non-blocking background server & push cleanup with a short timeout
+        Promise.allSettled([
+          unsubscribePushSilently(),
+          axiosInstance.post(
+            '/auth/logout',
+            {},
+            {
+              timeout: 4000,
+              _retry: true,
+              headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+            }
+          ),
+        ]).catch(() => {});
       },
 
       // Fetch fresh user data from server (called on app boot for logged-in users)

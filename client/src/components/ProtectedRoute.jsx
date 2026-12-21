@@ -17,7 +17,7 @@
  *   <ProtectedRoute adminOnly> — admin / manager only
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { ShieldOff, Home } from 'lucide-react';
 import useAuthStore from '../store/authStore';
@@ -111,21 +111,21 @@ export function ProtectedRoute({ children, adminOnly = false, staffOnly = false,
   const location = useLocation();
 
   /**
-   * Hydration guard — Zustand's persist middleware rehydrates from
-   * localStorage asynchronously on first mount. We wait one tick so
-   * that `isAuthenticated` reflects the persisted value, not the
-   * initial `false`, before deciding whether to redirect.
+   * Hydration guard — initialize synchronously from Zustand persist's hasHydrated()
+   * so already-hydrated stores never flash an empty 60vh splash gap on route switches.
    */
-  const [hydrated, setHydrated] = useState(false);
-  const mounted = useRef(false);
+  const [hydrated, setHydrated] = useState(
+    () => useAuthStore.persist?.hasHydrated?.() ?? true
+  );
 
   useEffect(() => {
-    if (!mounted.current) {
-      mounted.current = true;
-      // One microtask tick is enough for Zustand persist to rehydrate.
-      Promise.resolve().then(() => setHydrated(true));
+    if (hydrated) return undefined;
+    const unsub = useAuthStore.persist?.onFinishHydration?.(() => setHydrated(true));
+    if (useAuthStore.persist?.hasHydrated?.()) {
+      setHydrated(true);
     }
-  }, []);
+    return unsub;
+  }, [hydrated]);
 
   const storedToken =
     typeof localStorage !== 'undefined' ? localStorage.getItem('accessToken') : null;

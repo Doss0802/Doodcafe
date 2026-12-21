@@ -12,7 +12,7 @@
  * on /login doesn't flash the form before the store rehydrates.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import useAuthStore from '../store/authStore';
 
@@ -38,16 +38,19 @@ function HydrationSplash() {
 export function PublicOnlyRoute({ children }) {
   const { isAuthenticated, user } = useAuthStore();
 
-  // Wait one microtask tick for Zustand persist to rehydrate
-  const [hydrated, setHydrated] = useState(false);
-  const mounted = useRef(false);
+  // Initialize synchronously from Zustand persist's hasHydrated() to avoid 60vh splash gaps
+  const [hydrated, setHydrated] = useState(
+    () => useAuthStore.persist?.hasHydrated?.() ?? true
+  );
 
   useEffect(() => {
-    if (!mounted.current) {
-      mounted.current = true;
-      Promise.resolve().then(() => setHydrated(true));
+    if (hydrated) return undefined;
+    const unsub = useAuthStore.persist?.onFinishHydration?.(() => setHydrated(true));
+    if (useAuthStore.persist?.hasHydrated?.()) {
+      setHydrated(true);
     }
-  }, []);
+    return unsub;
+  }, [hydrated]);
 
   if (!hydrated) return <HydrationSplash />;
 

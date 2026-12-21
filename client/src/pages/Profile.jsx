@@ -53,7 +53,18 @@ export default function Profile() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  if (!profile) return null;
+  if (!profile) {
+    return (
+      <main className="pf-page">
+        <div className="container">
+          <div className="page-loading">
+            <span className="loading-spinner large" />
+            <p>Loading your profile...</p>
+          </div>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className="pf-page">

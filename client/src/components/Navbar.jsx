@@ -44,12 +44,12 @@ export default function Navbar() {
 
   const totalItems = items.reduce((s, i) => s + i.quantity, 0);
 
-  const handleLogout = async () => {
-    await logout();
-    toast.success('Logged out successfully');
+  const handleLogout = () => {
     setProfileOpen(false);
     setMobileOpen(false);
-    navigate('/');
+    logout();
+    toast.success('Logged out successfully');
+    navigate('/login', { replace: true });
   };
 
   const navLinks = [
