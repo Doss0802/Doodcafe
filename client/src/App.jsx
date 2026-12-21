@@ -34,6 +34,22 @@ const MIN_INTRO_DURATION_MS = 3000;
 const MAX_WAKEUP_WAIT_MS = 120000;
 const PREVIEW_LOADER_DURATION_MS = 5000;
 
+function clearPwaAppBadge() {
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.clearAppBadge === 'function') {
+      Promise.resolve(navigator.clearAppBadge()).catch(() => {});
+    }
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.controller?.postMessage({ type: 'CLEAR_APP_BADGE' });
+      navigator.serviceWorker.ready
+        .then((reg) => {
+          reg?.active?.postMessage({ type: 'CLEAR_APP_BADGE' });
+        })
+        .catch(() => {});
+    }
+  } catch (_) {}
+}
+
 function AuthRedirectListener({ enabled }) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -62,6 +78,24 @@ function App() {
     if (typeof window === 'undefined') return false;
     return new URLSearchParams(window.location.search).get('previewLoader') === '1';
   });
+
+  // Clear PWA app icon badge & reset SW unread counter on app open, focus, or tab resume
+  useEffect(() => {
+    clearPwaAppBadge();
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        clearPwaAppBadge();
+      }
+    };
+
+    window.addEventListener('focus', clearPwaAppBadge);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      window.removeEventListener('focus', clearPwaAppBadge);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, []);
 
   // Ordered Boot Sequence:
   // 1. Wait for backend health check (GET /v1/health with database.connected !== false).

@@ -1,4 +1,53 @@
 // Service Worker for Dood Cafe Web Push Notifications
+const BADGE_CACHE_NAME = 'doodcafe-badge-v1';
+const BADGE_CACHE_KEY = '/__doodcafe_badge_count__';
+
+async function getStoredBadgeCount() {
+  try {
+    const cache = await caches.open(BADGE_CACHE_NAME);
+    const res = await cache.match(BADGE_CACHE_KEY);
+    if (!res) return 0;
+    const text = await res.text();
+    const parsed = parseInt(text, 10);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+  } catch (_) {
+    return 0;
+  }
+}
+
+async function setStoredBadgeCount(count) {
+  try {
+    const safeCount = Math.max(0, Number(count) || 0);
+    const cache = await caches.open(BADGE_CACHE_NAME);
+    await cache.put(
+      BADGE_CACHE_KEY,
+      new Response(String(safeCount), {
+        headers: { 'Content-Type': 'text/plain' },
+      })
+    );
+  } catch (_) {}
+}
+
+async function incrementAndApplyAppBadge() {
+  try {
+    const current = await getStoredBadgeCount();
+    const nextCount = current + 1;
+    await setStoredBadgeCount(nextCount);
+    if (self.navigator && typeof self.navigator.setAppBadge === 'function') {
+      await Promise.resolve(self.navigator.setAppBadge(nextCount)).catch(() => {});
+    }
+  } catch (_) {}
+}
+
+async function resetAndClearAppBadge() {
+  try {
+    await setStoredBadgeCount(0);
+    if (self.navigator && typeof self.navigator.clearAppBadge === 'function') {
+      await Promise.resolve(self.navigator.clearAppBadge()).catch(() => {});
+    }
+  } catch (_) {}
+}
+
 self.addEventListener('install', () => {
   self.skipWaiting();
 });
@@ -87,15 +136,18 @@ self.addEventListener('push', (event) => {
     })
     .catch(() => {});
 
-  event.waitUntil(Promise.all([showNotificationPromise, broadcastPromise]));
+  const badgePromise = incrementAndApplyAppBadge();
+
+  event.waitUntil(Promise.all([showNotificationPromise, broadcastPromise, badgePromise]));
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const targetUrl = (event.notification.data && event.notification.data.url) || '/';
 
-  event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+  const focusOrOpenPromise = self.clients
+    .matchAll({ type: 'window', includeUncontrolled: true })
+    .then((clientList) => {
       for (const client of clientList) {
         if (client.url && 'focus' in client) {
           if ('navigate' in client && targetUrl !== '/') {
@@ -107,6 +159,13 @@ self.addEventListener('notificationclick', (event) => {
       if (self.clients.openWindow) {
         return self.clients.openWindow(targetUrl);
       }
-    })
-  );
+    });
+
+  event.waitUntil(Promise.all([resetAndClearAppBadge(), focusOrOpenPromise]));
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'CLEAR_APP_BADGE') {
+    event.waitUntil(resetAndClearAppBadge());
+  }
 });
