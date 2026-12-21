@@ -1,10 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { CreditCard, MessageSquare, CheckCircle, Package, MapPin, Navigation, ExternalLink, User, Utensils } from 'lucide-react';
 import useCartStore from '../store/cartStore';
 import useAuthStore from '../store/authStore';
 import axiosInstance from '../api/axiosInstance';
 import InvoiceModal from '../components/InvoiceModal';
+import OrderPlacedConfirmation from '../components/OrderPlacedConfirmation';
 import toast from 'react-hot-toast';
 import { BILL_CONFIG } from '../config/billConfig';
 
@@ -96,9 +97,15 @@ export default function Checkout() {
     if (user?.phone && !customerPhone) setCustomerPhone(user.phone);
   }, [user]);
 
-  // Post-order Invoice Modal State
+  // Post-order Confirmation & Invoice Modal State
+  const [showConfirmationModal, setShowConfirmationModal] = useState(false);
   const [showInvoiceModal, setShowInvoiceModal] = useState(false);
   const [invoiceData, setInvoiceData] = useState(null);
+
+  const handleContinueToBill = useCallback(() => {
+    setShowConfirmationModal(false);
+    setShowInvoiceModal(true);
+  }, []);
 
   useEffect(() => {
     document.title = 'Checkout & Live Location — Dood Cafe';
@@ -128,6 +135,7 @@ export default function Checkout() {
       }
 
       const invoicePayload = {
+        id: fullOrder?.id || fullOrder?._id || dbOrderId || statusData.orderId,
         _id: fullOrder?._id || fullOrder?.id || dbOrderId || statusData.orderId,
         orderNumber: fullOrder?.orderNumber || statusData.orderId,
         billNumber: fullOrder?.billNumber,
@@ -152,7 +160,7 @@ export default function Checkout() {
       };
 
       setInvoiceData(invoicePayload);
-      setShowInvoiceModal(true);
+      setShowConfirmationModal(true);
       clearCart();
       setIdempotencyKey(crypto.randomUUID());
       setPlacing(false);
@@ -241,11 +249,11 @@ export default function Checkout() {
   useEffect(() => {
     const currentParams = new URLSearchParams(window.location.search);
     const hasIncomingPayment = Boolean(searchParams.get('orderId') || currentParams.get('orderId'));
-    if (items.length === 0 && !showInvoiceModal && !hasIncomingPayment) {
+    if (items.length === 0 && !showInvoiceModal && !showConfirmationModal && !hasIncomingPayment) {
       const q = searchParams.toString();
       navigate(q ? `/menu?${q}` : '/menu', { replace: true });
     }
-  }, [items.length, searchParams, navigate, showInvoiceModal]);
+  }, [items.length, searchParams, navigate, showInvoiceModal, showConfirmationModal]);
 
   const displayItems = items;
   const totalAmount = displayItems.reduce((s, i) => s + i.price * i.quantity, 0);
@@ -471,9 +479,10 @@ export default function Checkout() {
       const response = await axiosInstance.post('/orders', payload);
       const createdOrder = response?.data?.data || response?.data || {};
 
-      // Prepare complete Invoice Payload for the popup modal
+      // Prepare complete Invoice Payload for the confirmation & popup modal
       const invoicePayload = {
-        _id: createdOrder._id,
+        id: createdOrder.id || createdOrder._id,
+        _id: createdOrder._id || createdOrder.id,
         orderNumber: createdOrder.orderNumber,
         billNumber: createdOrder.billNumber,
         tableNumber: resolvedTable,
@@ -499,9 +508,10 @@ export default function Checkout() {
       };
 
       setInvoiceData(invoicePayload);
-      setShowInvoiceModal(true);
+      setShowConfirmationModal(true);
       clearCart();
       setIdempotencyKey(crypto.randomUUID());
+      setPlacing(false);
       toast.success('🎉 Order placed and saved to database!');
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to place order');
@@ -513,7 +523,7 @@ export default function Checkout() {
   const mapEmbedUrl = `https://maps.google.com/maps?q=${coordinates.lat},${coordinates.lng}&hl=en&z=13&output=embed`;
   const externalMapsLink = `https://www.google.com/maps?q=${coordinates.lat},${coordinates.lng}`;
 
-  if (items.length === 0 && !showInvoiceModal) {
+  if (items.length === 0 && !showInvoiceModal && !showConfirmationModal) {
     return null;
   }
 
@@ -989,6 +999,13 @@ export default function Checkout() {
           </button>
         </div>
       </div>
+
+      {/* Post-Order Celebration & Notification Opt-in Modal */}
+      <OrderPlacedConfirmation
+        isOpen={showConfirmationModal}
+        orderData={invoiceData}
+        onContinueToBill={handleContinueToBill}
+      />
 
       {/* Invoice Popup Modal */}
       <InvoiceModal
