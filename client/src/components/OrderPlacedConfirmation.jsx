@@ -270,7 +270,7 @@ export default function OrderPlacedConfirmation({
           Order Placed!
         </h2>
         <p className="text-sm text-stone-600 font-medium mb-4">
-          Your order has been sent to the Dood Cafe kitchen!
+          Thank you for ordering! ❤️Our chef is preparing your order with care and love
         </p>
 
         {/* ── Below Header: Locked Gate vs. Unlocked Invoice + Actions ── */}
@@ -437,7 +437,7 @@ export default function OrderPlacedConfirmation({
               id="dood-notif-required-desc"
               className="text-xs sm:text-sm text-stone-600 leading-relaxed mb-5"
             >
-              Neenga notification enable pannaama bill-ah paakka mudiyathu. Please enable notifications to view your bill.
+              Enable notifications to access your bill. Thank you ❤️
             </p>
 
             <div className="space-y-2.5">
