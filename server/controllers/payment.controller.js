@@ -413,7 +413,6 @@ const handlePaymentCallback = async (req, res, next) => {
           orderNumber: order.orderNumber,
           billNumber: order.billNumber,
         });
-        req.io.emit('newOrderNotification', order.toJSON());
       }
       try {
         emitNewOrder(order.toJSON());
@@ -525,6 +524,10 @@ const getPaymentStatus = async (req, res, next) => {
                 billNumber: order.billNumber,
               });
             }
+            try {
+              emitNewOrder(order.toJSON());
+              notifyStaffNewOrder(order.toJSON());
+            } catch (_) {}
           } else if (verifiedStatus === 'PENDING') {
             // Item 5: Paytm status "PENDING" leaves the order pending (never mark failed or paid)
           } else if (verifiedStatus === 'TXN_FAILURE' || (isStatusSuccess && (!isAmountMatched || !isMidMatched))) {

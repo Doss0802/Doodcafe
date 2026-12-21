@@ -5,7 +5,8 @@ import axiosInstance from '../api/axiosInstance';
 import Bill from '../components/Bill';
 import { printBillOrder } from '../utils/printBill';
 import useOrderBell from '../hooks/useOrderBell';
-import { rebindPushSubscriptionSilently } from '../hooks/usePushSubscription';
+import { usePushSubscription, rebindPushSubscriptionSilently } from '../hooks/usePushSubscription';
+import CustomerPushBanner from '../components/CustomerPushBanner';
 import { CUSTOMER_ORDER_POLL_INTERVAL_MS } from '../config/notificationConfig';
 
 const STATUS_STEPS = [
@@ -39,6 +40,13 @@ export default function OrderTracking() {
       setOrder((prev) => (prev ? { ...prev, ...updatedOrder } : updatedOrder));
     },
   });
+  const {
+    isSupported: isPushSupported,
+    isIosNonStandalone,
+    permission: pushPermission,
+    loading: pushLoading,
+    subscribe: subscribeCustomerPush,
+  } = usePushSubscription('customer');
 
   useEffect(() => {
     orderStatusRef.current = order?.status || null;
@@ -137,6 +145,13 @@ export default function OrderTracking() {
 
         <div className="tracking-card">
           <SoundBanner />
+          <CustomerPushBanner
+            isSupported={isPushSupported}
+            isIosNonStandalone={isIosNonStandalone}
+            permission={pushPermission}
+            loading={pushLoading}
+            onSubscribe={() => subscribeCustomerPush('customer', order?.id || id)}
+          />
           <div className="tracking-header">
             <div>
               <h1 className="tracking-order-id">Order #{order.orderNumber || 1}</h1>

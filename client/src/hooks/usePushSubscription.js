@@ -51,9 +51,9 @@ export async function unsubscribePushSilently() {
 
     const endpoint = sub.endpoint;
     if (endpoint) {
-      await axiosInstance.post('/push/unsubscribe', { endpoint }).catch(() => {});
+      await axiosInstance.post('/push/unsubscribe', { endpoint }).catch(() => { });
     }
-    await sub.unsubscribe().catch(() => {});
+    await sub.unsubscribe().catch(() => { });
   } catch (_) {
     // Ignore errors; logout must never fail
   }
@@ -96,7 +96,8 @@ export async function rebindPushSubscriptionSilently(role = 'customer', orderId 
  * Custom hook to manage Web Push subscription state & permission flow.
  */
 export function usePushSubscription(options = {}) {
-  const { defaultRole = 'customer' } = options;
+  const defaultRole =
+    typeof options === 'string' ? options : options?.defaultRole || 'customer';
   const [permission, setPermission] = useState(() => {
     return typeof Notification !== 'undefined' ? Notification.permission : 'default';
   });
@@ -144,7 +145,7 @@ export function usePushSubscription(options = {}) {
           }
         }
       })
-      .catch(() => {});
+      .catch(() => { });
 
     return () => {
       mounted = false;
@@ -173,11 +174,7 @@ export function usePushSubscription(options = {}) {
 
       setLoading(true);
       try {
-        // Register SW with root scope
-        const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
-        await navigator.serviceWorker.ready;
-
-        // Request browser permission
+        // Request browser permission first inside the user gesture before async SW setup
         const perm = await Notification.requestPermission();
         setPermission(perm);
 
@@ -191,6 +188,10 @@ export function usePushSubscription(options = {}) {
           setLoading(false);
           return false;
         }
+
+        // Register SW with root scope
+        const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+        await navigator.serviceWorker.ready;
 
         // Fetch public VAPID key from backend
         const res = await axiosInstance.get('/push/public-key');

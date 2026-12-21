@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
   TrendingUp,
@@ -13,6 +13,10 @@ import {
   Coffee,
 } from 'lucide-react';
 import axiosInstance from '../../api/axiosInstance';
+import { connectAdminSocket } from './adminSocket';
+import { usePushSubscription, rebindPushSubscriptionSilently } from '../../hooks/usePushSubscription';
+import { useAdminSoundAlerts } from '../../hooks/useAdminSoundAlerts';
+import { AdminSoundBanner, AdminSoundStatusPill } from '../../components/AdminSoundBanner';
 import toast from 'react-hot-toast';
 
 if (!toast.info) {
@@ -157,6 +161,18 @@ function TopItemsLeaderboard({ items = [] }) {
 
 /* ── Main Admin Dashboard Page ────────────────────────────────── */
 export default function AdminDashboard() {
+  const adminPush = usePushSubscription('admin');
+  const {
+    soundBlocked,
+    isPushDenied,
+    isIosNonStandalone,
+    bothActive,
+    needsUnlock,
+    testingSound,
+    enableSoundAlerts,
+    triggerNewOrderAlert,
+  } = useAdminSoundAlerts('admin', adminPush);
+  const [isSocketLive, setIsSocketLive] = useState(false);
   const [kpis, setKpis] = useState({
     todaySales: 0,
     todayOrdersCount: 0,
@@ -221,6 +237,26 @@ export default function AdminDashboard() {
 
     return () => clearInterval(pollTimer);
   }, [fetchDashboardData]);
+
+  const fetchDashboardRef = useRef(fetchDashboardData);
+  useEffect(() => {
+    fetchDashboardRef.current = fetchDashboardData;
+  }, [fetchDashboardData]);
+
+  // ── Real-time order socket listener so Admin Panel also rings on new orders ──
+  useEffect(() => {
+    rebindPushSubscriptionSilently('admin');
+    const cleanup = connectAdminSocket({
+      onConnectChange: (connected) => setIsSocketLive(connected),
+      onNewOrder: (freshOrder) => {
+        triggerNewOrderAlert(freshOrder);
+        fetchDashboardRef.current(false);
+      },
+    });
+    return () => {
+      if (typeof cleanup === 'function') cleanup();
+    };
+  }, [triggerNewOrderAlert]);
 
   // Dynamic Sales Metrics according to selected period
   const currentSalesAmount =
@@ -290,6 +326,16 @@ export default function AdminDashboard() {
           </Link>
         </div>
 
+        {/* ── Sound & Push Unlock Banner ── */}
+        <AdminSoundBanner
+          needsUnlock={needsUnlock}
+          soundBlocked={soundBlocked}
+          isPushDenied={isPushDenied}
+          isIosNonStandalone={isIosNonStandalone}
+          testingSound={testingSound}
+          onEnable={enableSoundAlerts}
+        />
+
         {/* ── Top Bar / Header ── */}
         <div className="adm-header">
           <div>
@@ -300,14 +346,20 @@ export default function AdminDashboard() {
                 <RefreshCw size={13} className={refreshing ? 'adm-spin' : ''} />
                 <span>
                   {lastUpdated
-                    ? `Synced: ${lastUpdated.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`
+                    ? `${isSocketLive ? 'Live · ' : ''}Synced: ${lastUpdated.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`
                     : 'Loading...'}
                 </span>
               </div>
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <AdminSoundStatusPill
+              bothActive={bothActive}
+              needsUnlock={needsUnlock}
+              testingSound={testingSound}
+              onEnable={enableSoundAlerts}
+            />
             <Link
               to="/admin/menu-management"
               className="btn btn-primary-sm inline-flex items-center gap-1.5 font-bold shadow-sm"

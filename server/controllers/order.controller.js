@@ -186,18 +186,14 @@ const placeOrder = async (req, res, next) => {
       },
     };
 
-    // Broadcast newly inserted relational SQL order row straight to admin panel streams
-    if (req.io) {
-      req.io.emit('newOrderNotification', newOrder);
-      req.io.emit('new-order', newOrder);
-    }
-
-    // Real-time live-sync: Broadcast new order to Admin Panel
-    try {
-      emitNewOrder(newOrder);
-      notifyStaffNewOrder(newOrder);
-    } catch (socketErr) {
-      // Socket emission / push error is non-fatal
+    // Real-time live-sync: Broadcast visible new order to Admin / Staff Panel once
+    if (newOrder.paymentMode !== 'upi' || newOrder.paymentStatus === 'paid') {
+      try {
+        emitNewOrder(newOrder);
+        notifyStaffNewOrder(newOrder);
+      } catch (socketErr) {
+        // Socket emission / push error is non-fatal
+      }
     }
 
     return ApiResponse.success(res, {

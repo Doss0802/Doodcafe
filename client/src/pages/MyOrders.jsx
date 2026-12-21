@@ -10,7 +10,8 @@ import axiosInstance from '../api/axiosInstance';
 import Bill from '../components/Bill';
 import { printBillOrder } from '../utils/printBill';
 import useOrderBell from '../hooks/useOrderBell';
-import { rebindPushSubscriptionSilently } from '../hooks/usePushSubscription';
+import { usePushSubscription, rebindPushSubscriptionSilently } from '../hooks/usePushSubscription';
+import CustomerPushBanner from '../components/CustomerPushBanner';
 import { CUSTOMER_ORDER_POLL_INTERVAL_MS } from '../config/notificationConfig';
 
 /* ── Status config ─────────────────────────────────────────── */
@@ -228,6 +229,13 @@ export default function MyOrders() {
       );
     },
   });
+  const {
+    isSupported: isPushSupported,
+    isIosNonStandalone,
+    permission: pushPermission,
+    loading: pushLoading,
+    subscribe: subscribeCustomerPush,
+  } = usePushSubscription('customer');
 
   const fetchOrders = useCallback(async () => {
     setLoading(true);
@@ -345,6 +353,13 @@ export default function MyOrders() {
         </div>
 
         <SoundBanner />
+        <CustomerPushBanner
+          isSupported={isPushSupported}
+          isIosNonStandalone={isIosNonStandalone}
+          permission={pushPermission}
+          loading={pushLoading}
+          onSubscribe={() => subscribeCustomerPush('customer', activeOrderId)}
+        />
 
         {/* Body */}
         {loading ? (

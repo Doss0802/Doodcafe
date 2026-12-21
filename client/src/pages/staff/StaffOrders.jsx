@@ -32,8 +32,9 @@ import LiveKitchen from './components/StaffLiveKitchen';
 import OrderMonitor from './components/OrderMonitor';
 import StaffCustomerModal from './components/StaffCustomerModal';
 import { printBillOrder } from '../../utils/printBill';
-import { rebindPushSubscriptionSilently } from '../../hooks/usePushSubscription';
-import { notifyOrderEvent } from '../../utils/soundNotification';
+import { usePushSubscription, rebindPushSubscriptionSilently } from '../../hooks/usePushSubscription';
+import { useAdminSoundAlerts } from '../../hooks/useAdminSoundAlerts';
+import { AdminSoundBanner, AdminSoundStatusPill } from '../../components/AdminSoundBanner';
 import toast from 'react-hot-toast';
 
 /* ─── Static Tailwind Badge Lookup Maps (Strict Tailwind v4 Compliant) ─── */
@@ -74,6 +75,17 @@ const Card = ({ children, className = '' }) => (
 );
 
 export default function StaffOrders() {
+  const staffPush = usePushSubscription('staff');
+  const {
+    soundBlocked,
+    isPushDenied,
+    isIosNonStandalone,
+    bothActive,
+    needsUnlock,
+    testingSound,
+    enableSoundAlerts,
+    triggerNewOrderAlert,
+  } = useAdminSoundAlerts('staff', staffPush);
   const [activeTab, setActiveTab] = useState('takeaway'); // 'takeaway' | 'dine-in' | 'kitchen'
   const activeTabRef = useRef(activeTab);
   useEffect(() => {
@@ -230,10 +242,9 @@ export default function StaffOrders() {
     role: 'staff',
     orderFilter: 'all',
     onNewOrder: (freshOrder) => {
+      if (!isVisibleStaffOrder(freshOrder)) return;
       const orderType = resolveOrderType(freshOrder);
       const targetTab = orderType === 'delivery' ? 'kitchen' : orderType; // 'takeaway' | 'dine-in' | 'kitchen'
-      const orderNum = freshOrder?.billNumber || freshOrder?.orderNumber || (freshOrder?.id ? String(freshOrder.id).slice(-5) : '');
-      const typeLabel = orderType === 'takeaway' ? 'Takeaway' : orderType === 'dine-in' ? 'Dine-in' : 'Delivery';
 
       if (orderType === 'takeaway' && freshOrder) {
         const freshId = freshOrder.id || freshOrder._id;
@@ -246,11 +257,7 @@ export default function StaffOrders() {
         });
       }
 
-      const triggered = notifyOrderEvent({
-        orderId: freshOrder?.id || freshOrder?._id,
-        kind: 'new',
-        message: `🔔 New order #${orderNum} (${typeLabel}) arrived!`,
-      });
+      const triggered = triggerNewOrderAlert(freshOrder);
 
       if (triggered) {
         setUnseenCounts((prev) => {
@@ -501,6 +508,12 @@ export default function StaffOrders() {
           </div>
 
           <div className="flex items-center gap-2">
+            <AdminSoundStatusPill
+              bothActive={bothActive}
+              needsUnlock={needsUnlock}
+              testingSound={testingSound}
+              onEnable={enableSoundAlerts}
+            />
             <button
               onClick={() => {
                 fetchOrders(false);
@@ -520,6 +533,15 @@ export default function StaffOrders() {
             )}
           </div>
         </div>
+
+        <AdminSoundBanner
+          needsUnlock={needsUnlock}
+          soundBlocked={soundBlocked}
+          isPushDenied={isPushDenied}
+          isIosNonStandalone={isIosNonStandalone}
+          testingSound={testingSound}
+          onEnable={enableSoundAlerts}
+        />
 
         {/* ── Desktop Tab Switcher (xl screens only) ── */}
         <div className="hidden xl:flex bg-stone-200/70 p-1.5 rounded-2xl gap-2 mb-6 max-w-2xl">

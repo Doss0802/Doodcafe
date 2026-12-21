@@ -1,6 +1,9 @@
 import { io } from 'socket.io-client';
+import axiosInstance from '../../api/axiosInstance';
 
 let socket = null;
+let tokenListenerAttached = false;
+let lastAuthRefreshAttemptAt = 0;
 
 export const getSocketServerUrl = () => {
   if (import.meta.env.VITE_SOCKET_URL) return import.meta.env.VITE_SOCKET_URL;
@@ -18,24 +21,53 @@ export const getSocketServerUrl = () => {
 
 export const getAdminSocket = () => socket;
 
+const ensureTokenRefreshBridge = () => {
+  if (typeof window === 'undefined' || tokenListenerAttached) return;
+  tokenListenerAttached = true;
+  window.addEventListener('doodcafe:token-refreshed', () => {
+    if (socket && !socket.connected) {
+      socket.connect();
+    }
+  });
+};
+
+const tryRefreshExpiredSocketToken = async () => {
+  const now = Date.now();
+  if (now - lastAuthRefreshAttemptAt < 10000) return;
+  if (typeof localStorage === 'undefined' || !localStorage.getItem('accessToken')) return;
+  lastAuthRefreshAttemptAt = now;
+  try {
+    // Calling /auth/me lets axiosInstance refresh an expired 15m accessToken via /auth/refresh
+    await axiosInstance.get('/auth/me');
+    if (socket && !socket.connected) {
+      socket.connect();
+    }
+  } catch {
+    // Refresh failure is handled by axiosInstance (dispatches doodcafe:auth-expired)
+  }
+};
+
 export const connectAdminSocket = ({ onNewOrder, onStatusUpdate, onConnectChange } = {}) => {
   const SERVER_URL = getSocketServerUrl();
-  const token = localStorage.getItem('accessToken');
+  ensureTokenRefreshBridge();
 
   if (!socket) {
     socket = io(SERVER_URL, {
       path: '/socket.io',
       transports: ['websocket', 'polling'],
-      reconnectionAttempts: 10,
+      reconnection: true,
+      reconnectionAttempts: Infinity,
       reconnectionDelay: 2000,
+      reconnectionDelayMax: 15000,
       withCredentials: true,
-      auth: { token },
+      // Read the latest JWT on every initial handshake and every reconnect attempt
+      auth: (cb) => {
+        const latestToken = typeof localStorage !== 'undefined' ? localStorage.getItem('accessToken') : null;
+        cb({ token: latestToken });
+      },
     });
-  } else if (token && socket.auth) {
-    socket.auth.token = token;
-    if (!socket.connected) {
-      socket.connect();
-    }
+  } else if (!socket.connected) {
+    socket.connect();
   }
 
   const handleConnect = () => {
@@ -47,8 +79,12 @@ export const connectAdminSocket = ({ onNewOrder, onStatusUpdate, onConnectChange
     if (onConnectChange) onConnectChange(false);
   };
 
-  const handleConnectError = () => {
+  const handleConnectError = (err) => {
     if (onConnectChange) onConnectChange(false);
+    const msg = String(err?.message || '').toLowerCase();
+    if (msg.includes('expired') || msg.includes('invalid') || msg.includes('authentication')) {
+      tryRefreshExpiredSocketToken();
+    }
   };
 
   const handleNewOrder = (order) => {

@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import axiosInstance from '../../../api/axiosInstance';
 import { connectAdminSocket } from '../../admin/adminSocket';
-import { STATUS_CONFIG } from './staffOrderStatus';
+import { STATUS_CONFIG, isVisibleStaffOrder } from './staffOrderStatus';
 import toast from 'react-hot-toast';
 
 /**
@@ -25,6 +25,8 @@ export function useStaffOrderStream({
 
   const onNewOrderRef = useRef(onNewOrder);
   const onStatusUpdateRef = useRef(onStatusUpdate);
+  const seenOrderIdsRef = useRef(new Set());
+  const initialFetchDoneRef = useRef(false);
 
   useEffect(() => {
     onNewOrderRef.current = onNewOrder;
@@ -33,6 +35,43 @@ export function useStaffOrderStream({
   useEffect(() => {
     onStatusUpdateRef.current = onStatusUpdate;
   }, [onStatusUpdate]);
+
+  const applyFetchedOrders = useCallback((data) => {
+    if (!Array.isArray(data)) return;
+
+    if (!initialFetchDoneRef.current) {
+      data.forEach((ord) => {
+        const id = ord?.id || ord?._id;
+        if (id && isVisibleStaffOrder(ord)) {
+          seenOrderIdsRef.current.add(String(id));
+        }
+      });
+      initialFetchDoneRef.current = true;
+      setOrders(data);
+      return;
+    }
+
+    // Detect newly arrived visible orders discovered via polling fallback
+    // relying strictly on seenOrderIdsRef post-mount
+    const newlyDiscovered = [];
+    for (const ord of data) {
+      const id = ord?.id || ord?._id;
+      if (!id || !isVisibleStaffOrder(ord)) continue;
+      const key = String(id);
+      if (!seenOrderIdsRef.current.has(key)) {
+        seenOrderIdsRef.current.add(key);
+        newlyDiscovered.push(ord);
+      }
+    }
+
+    setOrders(data);
+
+    if (newlyDiscovered.length > 0 && onNewOrderRef.current) {
+      newlyDiscovered.forEach((ord) => {
+        onNewOrderRef.current(ord);
+      });
+    }
+  }, []);
 
   // Fetch live orders from backend
   const fetchOrders = useCallback(async (isSilent = false) => {
@@ -43,17 +82,13 @@ export function useStaffOrderStream({
         params: { status: orderFilter !== 'all' ? orderFilter : undefined },
       });
       const data = res?.data?.data?.orders || res?.data?.data;
-      if (Array.isArray(data)) {
-        setOrders(data);
-      }
+      applyFetchedOrders(data);
     } catch (err) {
       // Fallback: fetch staff orders directly
       try {
         const staffRes = await axiosInstance.get('/staff/orders?type=takeaway&status=all');
         const items = staffRes?.data?.data;
-        if (Array.isArray(items)) {
-          setOrders(items);
-        }
+        applyFetchedOrders(items);
       } catch (_fallbackErr) {
         if (!isSilent) {
           console.error('[useStaffOrderStream] Error loading orders:', err);
@@ -62,7 +97,7 @@ export function useStaffOrderStream({
     } finally {
       setLoading(false);
     }
-  }, [orderFilter]);
+  }, [orderFilter, applyFetchedOrders]);
 
   // Update order status action
   const updateOrderStatus = useCallback(async (orderId, newStatus) => {
@@ -98,6 +133,9 @@ export function useStaffOrderStream({
       onNewOrder: (freshOrder) => {
         if (!freshOrder) return;
         const freshId = freshOrder.id || freshOrder._id;
+        if (freshId && isVisibleStaffOrder(freshOrder)) {
+          seenOrderIdsRef.current.add(String(freshId));
+        }
         setOrders((prev) => {
           const exists = freshId && prev.some((o) => (o.id || o._id) === freshId);
           if (exists) {
