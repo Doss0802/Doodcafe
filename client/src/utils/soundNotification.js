@@ -1,4 +1,5 @@
 import bellSoundUrl from '../notification/Bell.mp3';
+import customerSoundUrl from '../notification/cous_notifi.mp3';
 import toast from 'react-hot-toast';
 
 // ── Debug Logger (no secrets) ──────────────────────────────────────────────
@@ -11,26 +12,35 @@ export const debugBellLog = (reason, details = {}) => {
 };
 
 // ── Audio Unlock, Web Audio Buffer & Playback State ────────────────────────
+const SOUND_SOURCES = {
+  bell: bellSoundUrl,
+  customer: customerSoundUrl,
+};
+
 let isUnlocked = false;
 let isBlocked = false;
 let unlockPromise = null;
-let sharedAudio = null;
 let isPlayingBell = false;
 let audioCtx = null;
-let bellAudioBuffer = null;
-let bellBufferPromise = null;
 let gestureListenersAttached = false;
 
+const sharedAudioByKey = new Map();
+const audioBufferByKey = new Map();
+const bufferPromiseByKey = new Map();
 const unlockListeners = new Set();
 const statusListeners = new Set();
 
-const getSharedAudio = () => {
+const resolveSoundKey = (soundKey) => (soundKey === 'customer' ? 'customer' : 'bell');
+
+const getSharedAudio = (soundKey = 'bell') => {
   if (typeof Audio === 'undefined') return null;
-  if (!sharedAudio) {
-    sharedAudio = new Audio(bellSoundUrl);
-    sharedAudio.preload = 'auto';
+  const key = resolveSoundKey(soundKey);
+  if (!sharedAudioByKey.has(key)) {
+    const audio = new Audio(SOUND_SOURCES[key]);
+    audio.preload = 'auto';
+    sharedAudioByKey.set(key, audio);
   }
-  return sharedAudio;
+  return sharedAudioByKey.get(key);
 };
 
 const getAudioContext = () => {
@@ -47,29 +57,31 @@ const getAudioContext = () => {
   return audioCtx;
 };
 
-const loadBellAudioBuffer = () => {
+const loadAudioBuffer = (soundKey = 'bell') => {
+  const key = resolveSoundKey(soundKey);
   const ctx = getAudioContext();
   if (!ctx || typeof fetch === 'undefined') return Promise.resolve(null);
-  if (bellAudioBuffer) return Promise.resolve(bellAudioBuffer);
-  if (bellBufferPromise) return bellBufferPromise;
+  if (audioBufferByKey.has(key)) return Promise.resolve(audioBufferByKey.get(key));
+  if (bufferPromiseByKey.has(key)) return bufferPromiseByKey.get(key);
 
-  bellBufferPromise = fetch(bellSoundUrl)
+  const promise = fetch(SOUND_SOURCES[key])
     .then((res) => {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return res.arrayBuffer();
     })
     .then((arr) => ctx.decodeAudioData(arr))
     .then((decoded) => {
-      bellAudioBuffer = decoded;
+      audioBufferByKey.set(key, decoded);
       return decoded;
     })
     .catch((err) => {
-      debugBellLog('webaudio_decode_failed', { error: err?.message });
-      bellBufferPromise = null;
+      debugBellLog('webaudio_decode_failed', { soundKey: key, error: err?.message });
+      bufferPromiseByKey.delete(key);
       return null;
     });
 
-  return bellBufferPromise;
+  bufferPromiseByKey.set(key, promise);
+  return promise;
 };
 
 const playSilentWebAudioPulse = (ctx) => {
@@ -153,7 +165,7 @@ export const unlockAudio = ({ playTest = false } = {}) => {
     let webAudioOk = false;
     let htmlAudioOk = false;
 
-    // 1. Unlock Web Audio API inside the user gesture and pre-decode Bell.mp3
+    // 1. Unlock Web Audio API inside the user gesture and pre-decode both audio buffers
     const ctx = getAudioContext();
     if (ctx) {
       try {
@@ -162,15 +174,16 @@ export const unlockAudio = ({ playTest = false } = {}) => {
         }
         playSilentWebAudioPulse(ctx);
         webAudioOk = ctx.state === 'running';
-        loadBellAudioBuffer();
+        loadAudioBuffer('bell');
+        loadAudioBuffer('customer');
       } catch (_) {}
     }
 
-    // 2. Unlock HTML5 Audio element without clobbering an active bell ring
+    // 2. Unlock HTML5 Audio elements without clobbering an active bell ring
     try {
-      const audio = getSharedAudio();
-      if (audio) {
-        if (playTest) {
+      if (playTest) {
+        const audio = getSharedAudio('bell');
+        if (audio) {
           audio.muted = false;
           audio.volume = 1.0;
           audio.currentTime = 0;
@@ -183,25 +196,35 @@ export const unlockAudio = ({ playTest = false } = {}) => {
               isPlayingBell = false;
             }, 400);
           }
-        } else if (!isPlayingBell) {
-          audio.muted = true;
-          audio.volume = 0;
-          await audio.play();
-          if (!isPlayingBell) {
-            audio.pause();
-            audio.currentTime = 0;
-            audio.muted = false;
-            audio.volume = 1.0;
-          }
-          htmlAudioOk = true;
         }
+      } else if (!isPlayingBell) {
+        const results = await Promise.all(
+          ['bell', 'customer'].map(async (key) => {
+            const audio = getSharedAudio(key);
+            if (!audio) return false;
+            try {
+              audio.muted = true;
+              audio.volume = 0;
+              await audio.play();
+              if (!isPlayingBell) {
+                audio.pause();
+                audio.currentTime = 0;
+                audio.muted = false;
+                audio.volume = 1.0;
+              }
+              return true;
+            } catch (_) {
+              if (!isPlayingBell) {
+                audio.muted = false;
+                audio.volume = 1.0;
+              }
+              return false;
+            }
+          })
+        );
+        htmlAudioOk = results.some(Boolean);
       }
     } catch (_) {
-      const audio = getSharedAudio();
-      if (audio && !isPlayingBell) {
-        audio.muted = false;
-        audio.volume = 1.0;
-      }
       htmlAudioOk = false;
     }
 
@@ -233,11 +256,11 @@ export const unlockAudio = ({ playTest = false } = {}) => {
  */
 export const enableAndTestBellSound = () => unlockAudio({ playTest: true });
 
-const playViaWebAudio = async (times = 1) => {
+const playViaWebAudio = async (times = 1, soundKey = 'bell') => {
   const ctx = getAudioContext();
   if (!ctx || ctx.state !== 'running') return false;
 
-  const buffer = await loadBellAudioBuffer();
+  const buffer = await loadAudioBuffer(soundKey);
   if (!buffer) return false;
 
   try {
@@ -254,28 +277,26 @@ const playViaWebAudio = async (times = 1) => {
     }
     return true;
   } catch (err) {
-    debugBellLog('webaudio_play_failed', { error: err?.message });
+    debugBellLog('webaudio_play_failed', { soundKey, error: err?.message });
     return false;
   }
 };
 
-/**
- * Play the cafe order bell sound.
- * @param {number} times - Number of times to ring (default: 1)
- */
-export const playBellSound = async (times = 1) => {
+const playSoundByKey = async (soundKey = 'bell', times = 1) => {
+  const key = resolveSoundKey(soundKey);
+
   // Prefer decoded Web Audio buffer when AudioContext is unlocked & running
-  const playedWebAudio = await playViaWebAudio(times);
+  const playedWebAudio = await playViaWebAudio(times, key);
   if (playedWebAudio) {
     isUnlocked = true;
     isBlocked = false;
     notifyStatusListeners();
-    debugBellLog('audio_played_webaudio', { times });
+    debugBellLog('audio_played_webaudio', { soundKey: key, times });
     return true;
   }
 
   try {
-    const audio = getSharedAudio();
+    const audio = getSharedAudio(key);
     if (!audio) return false;
     audio.muted = false;
     audio.volume = 1.0;
@@ -288,12 +309,12 @@ export const playBellSound = async (times = 1) => {
     isUnlocked = true;
     isBlocked = false;
     notifyStatusListeners();
-    debugBellLog('audio_played', { times });
+    debugBellLog('audio_played', { soundKey: key, times });
 
     if (times > 1) {
       setTimeout(() => {
         try {
-          const secondAudio = new Audio(bellSoundUrl);
+          const secondAudio = new Audio(SOUND_SOURCES[key]);
           secondAudio.muted = false;
           secondAudio.volume = 1.0;
           secondAudio.play().catch(() => {});
@@ -308,10 +329,22 @@ export const playBellSound = async (times = 1) => {
     isBlocked = true;
     attachGestureListeners();
     notifyStatusListeners();
-    debugBellLog('audio_blocked', { name: err?.name, message: err?.message });
+    debugBellLog('audio_blocked', { soundKey: key, name: err?.name, message: err?.message });
     return false;
   }
 };
+
+/**
+ * Play the cafe staff/admin order bell sound (Bell.mp3).
+ * @param {number} times - Number of times to ring (default: 1)
+ */
+export const playBellSound = (times = 1) => playSoundByKey('bell', times);
+
+/**
+ * Play the customer order-completion notification sound (cous_notifi.mp3).
+ * @param {number} times - Number of times to play (default: 1)
+ */
+export const playCustomerNotificationSound = (times = 1) => playSoundByKey('customer', times);
 
 // ── Deduplication Cache ────────────────────────────────────────────────────
 // Prevents playing sound or showing duplicate toasts when WebSocket, polling,
@@ -385,8 +418,11 @@ export const notifyOrderEvent = ({
     inFlightEventKeys.add(key);
   }
 
-  // Play bell sound and record 60s dedupe entry ONLY when playback actually succeeds
-  playBellSound(playTwice ? 2 : 1)
+  // Play customer completion chime vs. staff bell sound and record 60s dedupe entry ONLY when playback succeeds
+  const playTargetSound =
+    normalizedKind === 'completed' ? playCustomerNotificationSound : playBellSound;
+
+  playTargetSound(playTwice ? 2 : 1)
     .then((played) => {
       if (key) {
         inFlightEventKeys.delete(key);

@@ -10,7 +10,7 @@ import {
   getOrderCompletedToastMessage,
 } from '../config/notificationConfig';
 import {
-  playBellSound,
+  playCustomerNotificationSound,
   unlockAudio,
   shouldNotifyEvent,
   isAudioUnlocked,
@@ -100,7 +100,7 @@ export function useOrderBell(ordersInput, options = {}) {
     pendingBellOrderRef.current = null;
     inFlightBellKeysRef.current.add(pendingKey);
     try {
-      const played = await playBellSound(1);
+      const played = await playCustomerNotificationSound(1);
       if (played) {
         recordOrderNotified(pending);
         shouldNotifyEvent(pendingKey, 'completed');
@@ -174,7 +174,7 @@ export function useOrderBell(ordersInput, options = {}) {
 
     inFlightBellKeysRef.current.add(orderKey);
     try {
-      const played = await playBellSound(1);
+      const played = await playCustomerNotificationSound(1);
 
       if (played) {
         pendingBellOrderRef.current = null;
