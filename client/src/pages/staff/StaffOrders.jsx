@@ -30,6 +30,7 @@ import {
 } from './components/staffOrderStatus';
 import LiveKitchen from './components/StaffLiveKitchen';
 import OrderMonitor from './components/OrderMonitor';
+import OrderHistory from './components/OrderHistory';
 import OrderInstructionsBox from './components/OrderInstructionsBox';
 import StaffCustomerModal from './components/StaffCustomerModal';
 import { printBillOrder } from '../../utils/printBill';
@@ -88,6 +89,11 @@ export default function StaffOrders() {
     triggerNewOrderAlert,
   } = useAdminSoundAlerts('staff', staffPush);
   const [activeTab, setActiveTab] = useState('takeaway'); // 'takeaway' | 'dine-in' | 'kitchen'
+  const [tabViewMode, setTabViewMode] = useState({
+    takeaway: 'live',
+    'dine-in': 'live',
+    kitchen: 'live',
+  });
   const activeTabRef = useRef(activeTab);
   useEffect(() => {
     activeTabRef.current = activeTab;
@@ -628,6 +634,27 @@ export default function StaffOrders() {
               TAB 1: TAKEAWAY (Bill Lookup & Handover Flow — single column)
           ═══════════════════════════════════════════════════════════════ */}
           {activeTab === 'takeaway' && (
+            <div className="space-y-4">
+              <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-stone-200/70 border border-stone-200">
+                {['live', 'history'].map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => setTabViewMode((prev) => ({ ...prev, takeaway: mode }))}
+                    className={`min-h-[36px] px-4 py-1.5 rounded-lg text-xs font-extrabold capitalize transition cursor-pointer ${
+                      tabViewMode.takeaway === mode
+                        ? 'bg-white text-stone-900 shadow-xs'
+                        : 'text-stone-600 hover:text-stone-900'
+                    }`}
+                  >
+                    {mode}
+                  </button>
+                ))}
+              </div>
+
+              {tabViewMode.takeaway === 'history' ? (
+                <OrderHistory orderType="takeaway" title="Takeaway Order History" />
+              ) : (
             <div className="space-y-6">
                 {/* 1. Sticky Bill Number Lookup Card */}
                 <div className="sticky top-0 z-10 bg-stone-50 pt-2 pb-3 -mx-4 px-4">
@@ -788,12 +815,35 @@ export default function StaffOrders() {
                   )}
                 </div>
               </div>
+              )}
+            </div>
             )}
 
             {/* ═══════════════════════════════════════════════════════════════
                 TAB 2: DINE-IN (Live Customer Orders & Payment Status)
             ═══════════════════════════════════════════════════════════════ */}
             {activeTab === 'dine-in' && (
+              <div className="space-y-4">
+                <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-stone-200/70 border border-stone-200">
+                  {['live', 'history'].map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => setTabViewMode((prev) => ({ ...prev, 'dine-in': mode }))}
+                      className={`min-h-[36px] px-4 py-1.5 rounded-lg text-xs font-extrabold capitalize transition cursor-pointer ${
+                        tabViewMode['dine-in'] === mode
+                          ? 'bg-white text-stone-900 shadow-xs'
+                          : 'text-stone-600 hover:text-stone-900'
+                      }`}
+                    >
+                      {mode}
+                    </button>
+                  ))}
+                </div>
+
+                {tabViewMode['dine-in'] === 'history' ? (
+                  <OrderHistory orderType="dine-in" title="Dine-in Order History" />
+                ) : (
               <div className="space-y-6">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
@@ -882,12 +932,35 @@ export default function StaffOrders() {
                   </div>
                 )}
               </div>
+                )}
+              </div>
             )}
 
           {/* ═══════════════════════════════════════════════════════════════
               TAB 3: ONLINE ORDER (Delivery Monitor + Kitchen Display)
           ═══════════════════════════════════════════════════════════════ */}
           {activeTab === 'kitchen' && (
+            <div className="space-y-4">
+              <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-stone-200/70 border border-stone-200">
+                {['live', 'history'].map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => setTabViewMode((prev) => ({ ...prev, kitchen: mode }))}
+                    className={`min-h-[36px] px-4 py-1.5 rounded-lg text-xs font-extrabold capitalize transition cursor-pointer ${
+                      tabViewMode.kitchen === mode
+                        ? 'bg-white text-stone-900 shadow-xs'
+                        : 'text-stone-600 hover:text-stone-900'
+                    }`}
+                  >
+                    {mode}
+                  </button>
+                ))}
+              </div>
+
+              {tabViewMode.kitchen === 'history' ? (
+                <OrderHistory orderType="delivery" title="Online Order History" />
+              ) : (
             <div className="grid grid-cols-1 xl:grid-cols-[1.2fr_1fr] gap-6 items-start">
               <OrderMonitor
                 orderType="delivery"
@@ -901,6 +974,8 @@ export default function StaffOrders() {
                 onStatusChange={handleKitchenStatusChange}
                 role="staff"
               />
+            </div>
+              )}
             </div>
           )}
         </div>
