@@ -187,6 +187,14 @@
   animation: doodConfirmFadeIn 0.25s ease-out;
 }
 
+.dood-invoice-preview-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 14px;
+}
+
 .invoice-paper {
   background: #ffffff;
   border-radius: 14px;
@@ -324,6 +332,11 @@
 @media (max-width: 640px) {
   .dood-confirm-card {
     padding: 1.5rem 1rem 1.35rem;
+  }
+
+  .dood-invoice-preview-wrap > .invoice-paper-thermal {
+    width: max-content;
+    min-width: 100%;
   }
 
   .invoice-paper {

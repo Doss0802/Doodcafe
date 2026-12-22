@@ -355,12 +355,14 @@ export default function OrderPlacedConfirmation({
           </div>
         ) : (
           <div className="dood-invoice-section">
-            <div
-              className="invoice-paper invoice-paper-thermal"
-              id="doodcafe-invoice-content"
-              ref={invoiceRef}
-            >
-              <Bill order={orderData} />
+            <div className="dood-invoice-preview-wrap">
+              <div
+                className="invoice-paper invoice-paper-thermal"
+                id="doodcafe-invoice-content"
+                ref={invoiceRef}
+              >
+                <Bill order={orderData} />
+              </div>
             </div>
 
             <div className="invoice-modal-footer">

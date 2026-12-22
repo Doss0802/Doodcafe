@@ -160,16 +160,10 @@ export default function Bill({ order, config = BILL_CONFIG, className = '', inne
             <span>{bill.subtotal.toFixed(2)}</span>
           </div>
           {bill.showTaxLines && (
-            <>
-              <div className="bill-summary-row">
-                <span>CGST ({bill.halfTaxPercent}%) : INR</span>
-                <span>{bill.cgst.toFixed(2)}</span>
-              </div>
-              <div className="bill-summary-row">
-                <span>SGST ({bill.halfTaxPercent}%) : INR</span>
-                <span>{bill.sgst.toFixed(2)}</span>
-              </div>
-            </>
+            <div className="bill-summary-row">
+              <span>GST ({bill.taxRateLabel}%) : INR</span>
+              <span>{bill.tax.toFixed(2)}</span>
+            </div>
           )}
           <div className="bill-summary-row bill-summary-grand">
             <span>Total : INR</span>

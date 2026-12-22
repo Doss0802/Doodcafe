@@ -142,11 +142,12 @@ export function buildBillData(order = {}, config = BILL_CONFIG) {
 
   const hasStoredTax = order?.taxAmount !== null && order?.taxAmount !== undefined;
   const serverTaxRate = parseFiniteNumber(order?.taxRate);
-  const rate = hasStoredTax && serverTaxRate !== null ? serverTaxRate : (Number(mergedConfig.taxRatePercent) || 0);
+  const rate = hasStoredTax
+    ? (serverTaxRate !== null ? serverTaxRate : 5)
+    : (Number(mergedConfig.taxRatePercent) || 0);
+  const taxRateLabel = String(Number(rate.toFixed(2)));
   const serverSubtotal = parseFiniteNumber(order?.subtotal ?? order?.subTotal);
   const serverTax = parseFiniteNumber(order?.tax ?? order?.taxAmount);
-  const serverCgst = parseFiniteNumber(order?.cgst);
-  const serverSgst = parseFiniteNumber(order?.sgst);
 
   let subtotal;
   if (serverSubtotal !== null) {
@@ -162,22 +163,8 @@ export function buildBillData(order = {}, config = BILL_CONFIG) {
   let tax;
   if (serverTax !== null) {
     tax = Number(serverTax.toFixed(2));
-  } else if (serverCgst !== null && serverSgst !== null) {
-    tax = Number((serverCgst + serverSgst).toFixed(2));
   } else {
     tax = Number((total - subtotal).toFixed(2));
-  }
-
-  let cgst;
-  let sgst;
-  if (serverCgst !== null && serverSgst !== null) {
-    cgst = Number(serverCgst.toFixed(2));
-    sgst = Number(serverSgst.toFixed(2));
-  } else {
-    const taxPaise = Math.round(tax * 100);
-    const halfCents = hasStoredTax ? Math.floor(taxPaise / 2) : Math.round(taxPaise / 2);
-    cgst = Number((halfCents / 100).toFixed(2));
-    sgst = Number(((taxPaise - halfCents) / 100).toFixed(2));
   }
 
   const rawPaymentStatus = String(order?.paymentStatus || 'pending').toLowerCase().trim();
@@ -247,9 +234,7 @@ export function buildBillData(order = {}, config = BILL_CONFIG) {
     itemCount,
     subtotal,
     tax,
-    cgst,
-    sgst,
-    halfTaxPercent: rate / 2,
+    taxRateLabel,
     showTaxLines: hasStoredTax || Boolean(mergedConfig.showTaxLines),
     total,
     paymentMethod: normalizePaymentMethod(order?.paymentMode),
@@ -386,8 +371,7 @@ export function buildWhatsAppBillText(order = {}, config = BILL_CONFIG) {
   lines.push(`Items : ${b.itemCount}`);
   lines.push(`Sub Total : INR ${b.subtotal.toFixed(2)}`);
   if (b.showTaxLines) {
-    lines.push(`CGST (${b.halfTaxPercent}%) : INR ${b.cgst.toFixed(2)}`);
-    lines.push(`SGST (${b.halfTaxPercent}%) : INR ${b.sgst.toFixed(2)}`);
+    lines.push(`GST (${b.taxRateLabel}%) : INR ${b.tax.toFixed(2)}`);
   }
   lines.push(`Total : INR ${b.total.toFixed(2)}`);
   lines.push(dashLine);
