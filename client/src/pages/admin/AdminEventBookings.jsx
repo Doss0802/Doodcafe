@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarDays, Clock, User, Phone, Trash2, RefreshCw, Sparkles } from 'lucide-react';
+import { CalendarDays, Clock, User, Phone, Trash2, RefreshCw, Sparkles, MessageSquare, X } from 'lucide-react';
 import axiosInstance from '../../api/axiosInstance';
 import toast from 'react-hot-toast';
 
@@ -26,6 +26,8 @@ export default function AdminEventBookings() {
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [cancelling, setCancelling] = useState(null); // id being cancelled
+  const [cancelTarget, setCancelTarget] = useState(null); // booking object in Cancel Modal
+  const [cancelReason, setCancelReason] = useState('');
   const [filter, setFilter] = useState('all'); // 'all' | 'booked' | 'cancelled'
 
   const fetchBookings = useCallback(async () => {
@@ -45,13 +47,42 @@ export default function AdminEventBookings() {
     fetchBookings();
   }, [fetchBookings]);
 
-  const handleCancel = async (id) => {
-    if (!window.confirm('Cancel this event booking? This will free the slot.')) return;
+  const openCancelModal = (booking) => {
+    setCancelTarget(booking);
+    setCancelReason('');
+  };
+
+  const closeCancelModal = () => {
+    if (cancelling) return;
+    setCancelTarget(null);
+    setCancelReason('');
+  };
+
+  const handleConfirmCancel = async (e) => {
+    e.preventDefault();
+    if (!cancelTarget) return;
+    const id = cancelTarget.id;
+    const reason = cancelReason.trim();
     setCancelling(id);
     try {
-      await axiosInstance.patch(`/event-bookings/admin/${id}/cancel`);
+      const res = await axiosInstance.patch(`/event-bookings/admin/${id}/cancel`, {
+        cancellationReason: reason || undefined,
+      });
+      const updated = res.data?.data;
       toast.success('Booking cancelled — slot is now free');
-      setBookings((prev) => prev.map((b) => b.id === id ? { ...b, status: 'cancelled' } : b));
+      setBookings((prev) =>
+        prev.map((b) =>
+          b.id === id
+            ? {
+                ...b,
+                status: 'cancelled',
+                cancellationReason: updated?.cancellationReason ?? (reason || null),
+              }
+            : b
+        )
+      );
+      setCancelTarget(null);
+      setCancelReason('');
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to cancel booking');
     } finally {
@@ -161,7 +192,20 @@ export default function AdminEventBookings() {
                         {fmt12(b.startTime)} – {fmt12(b.endTime)}
                       </div>
                     </td>
-                    <td className="ev-admin-cell-event">{b.eventName}</td>
+                    <td className="ev-admin-cell-event">
+                      <div>{b.eventName}</div>
+                      {b.notes && (
+                        <div className="mt-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-1.5 max-w-xs">
+                          <MessageSquare size={12} className="text-amber-600 shrink-0 mt-0.5" />
+                          <span className="break-words">{b.notes}</span>
+                        </div>
+                      )}
+                      {b.status === 'cancelled' && b.cancellationReason && (
+                        <div className="mt-1.5 px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-800 max-w-xs break-words">
+                          <strong>Reason:</strong> {b.cancellationReason}
+                        </div>
+                      )}
+                    </td>
                     <td>
                       <div className="ev-admin-cell-name">
                         <User size={13} />
@@ -183,7 +227,7 @@ export default function AdminEventBookings() {
                       {b.status === 'booked' ? (
                         <button
                           className="ev-cancel-btn"
-                          onClick={() => handleCancel(b.id)}
+                          onClick={() => openCancelModal(b)}
                           disabled={cancelling === b.id}
                           title="Cancel this booking"
                         >
@@ -216,10 +260,21 @@ export default function AdminEventBookings() {
                   <div className="ev-admin-mcard-row"><Clock size={12} /> {fmt12(b.startTime)} – {fmt12(b.endTime)}</div>
                   <div className="ev-admin-mcard-row"><User size={12} /> {b.name}</div>
                   <div className="ev-admin-mcard-row"><Phone size={12} /> {b.phone}</div>
+                  {b.notes && (
+                    <div className="mt-2 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-1.5">
+                      <MessageSquare size={12} className="text-amber-600 shrink-0 mt-0.5" />
+                      <span className="break-words">{b.notes}</span>
+                    </div>
+                  )}
+                  {b.status === 'cancelled' && b.cancellationReason && (
+                    <div className="mt-1.5 px-2.5 py-1.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-800 break-words">
+                      <strong>Cancelled Reason:</strong> {b.cancellationReason}
+                    </div>
+                  )}
                   {b.status === 'booked' && (
                     <button
                       className="ev-cancel-btn"
-                      onClick={() => handleCancel(b.id)}
+                      onClick={() => openCancelModal(b)}
                       disabled={cancelling === b.id}
                       style={{ marginTop: '0.5rem', width: '100%', justifyContent: 'center' }}
                     >
@@ -229,6 +284,84 @@ export default function AdminEventBookings() {
                 </div>
               ))}
             </div>
+          </div>
+        )}
+
+        {/* ── Cancel Event Modal ── */}
+        {cancelTarget && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cancel-event-modal-title"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) closeCancelModal();
+            }}
+          >
+            <form
+              onSubmit={handleConfirmCancel}
+              className="bg-white rounded-2xl border border-stone-200 shadow-2xl w-full max-w-md p-5 sm:p-6 space-y-4"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 id="cancel-event-modal-title" className="text-lg font-extrabold text-stone-900">
+                    Cancel Event Booking
+                  </h3>
+                  <p className="text-xs text-stone-500 mt-0.5">
+                    {cancelTarget.eventName} · {formatDate(cancelTarget.eventDate)}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={closeCancelModal}
+                  disabled={Boolean(cancelling)}
+                  className="p-1.5 rounded-full text-stone-400 hover:bg-stone-100 hover:text-stone-700"
+                  aria-label="Close modal"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="event-cancel-reason"
+                  className="block text-xs font-bold text-stone-700 mb-1.5"
+                >
+                  Cancellation Reason (sent to customer)
+                </label>
+                <textarea
+                  id="event-cancel-reason"
+                  rows={3}
+                  maxLength={500}
+                  value={cancelReason}
+                  onChange={(e) => setCancelReason(e.target.value)}
+                  placeholder="e.g. Cafe reserved for private maintenance on this slot…"
+                  className="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm text-stone-900 focus:outline-none focus:ring-2 focus:ring-rose-500/30 focus:border-rose-500"
+                />
+                <p className="text-[11px] text-stone-400 text-right mt-1">
+                  {cancelReason.length}/500
+                </p>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={closeCancelModal}
+                  disabled={Boolean(cancelling)}
+                  className="clay-btn clay-light px-4 py-2 min-h-[42px] text-xs font-bold text-stone-700 border border-stone-200"
+                >
+                  Keep Booking
+                </button>
+                <button
+                  type="submit"
+                  disabled={Boolean(cancelling)}
+                  className="px-4 py-2 min-h-[42px] rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-60 cursor-pointer"
+                >
+                  <Trash2 size={14} />
+                  <span>{cancelling ? 'Cancelling…' : 'Confirm Cancel'}</span>
+                </button>
+              </div>
+            </form>
           </div>
         )}
       </div>

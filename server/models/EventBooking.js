@@ -7,6 +7,16 @@ const EventBooking = sequelize.define('EventBooking', {
     defaultValue: DataTypes.UUIDV4,
     primaryKey: true,
   },
+  userId: {
+    type: DataTypes.UUID,
+    allowNull: true,
+    references: {
+      model: 'users',
+      key: 'id',
+    },
+    onUpdate: 'CASCADE',
+    onDelete: 'SET NULL',
+  },
   name: {
     type: DataTypes.STRING(100),
     allowNull: false,
@@ -50,6 +60,10 @@ const EventBooking = sequelize.define('EventBooking', {
     },
   },
   notes: {
+    type: DataTypes.TEXT,
+    allowNull: true,
+  },
+  cancellationReason: {
     type: DataTypes.TEXT,
     allowNull: true,
   },

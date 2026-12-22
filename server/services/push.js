@@ -256,6 +256,40 @@ const notifyCustomerOrderCompleted = async (order, previousStatus = null) => {
   }
 };
 
+/**
+ * Notify a logged-in customer when their event booking is cancelled by the cafe,
+ * including the cancellation reason in the notification body.
+ */
+const notifyCustomerEventCancelled = async (booking) => {
+  if (!booking || !booking.userId) return;
+
+  try {
+    const reason = typeof booking.cancellationReason === 'string' ? booking.cancellationReason.trim() : '';
+    const eventLabel = booking.eventName || 'your event';
+    const dateLabel = booking.eventDate || '';
+    const body = reason
+      ? `Your event booking "${eventLabel}"${dateLabel ? ` (${dateLabel})` : ''} was cancelled: ${reason}`
+      : `Your event booking "${eventLabel}"${dateLabel ? ` (${dateLabel})` : ''} was cancelled by Dood Cafe.`;
+
+    const payload = {
+      title: 'Dood Cafe — Event Booking Cancelled',
+      body,
+      icon: '/icon-192.png',
+      badge: '/badge-96.png',
+      tag: `event-${booking.id}-cancelled`,
+      data: {
+        url: '/book-events',
+      },
+      orderId: booking.id,
+      kind: 'event_cancelled',
+    };
+
+    await sendToUser(booking.userId, payload, null);
+  } catch (err) {
+    logger.warn(`[Push] notifyCustomerEventCancelled failed: ${err.message}`);
+  }
+};
+
 module.exports = {
   isPushEnabled: () => pushEnabled,
   getPublicKey: () => publicKey || null,
@@ -263,4 +297,5 @@ module.exports = {
   sendToUser,
   notifyStaffNewOrder,
   notifyCustomerOrderCompleted,
+  notifyCustomerEventCancelled,
 };

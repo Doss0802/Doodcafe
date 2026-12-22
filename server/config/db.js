@@ -27,6 +27,13 @@ const connectDB = async () => {
       // users table may not exist yet on a fresh DB — sync() will create it below
     }
 
+    try {
+      await sequelize.query('ALTER TABLE "events_bookings" ADD COLUMN IF NOT EXISTS "userId" UUID;');
+      await sequelize.query('ALTER TABLE "events_bookings" ADD COLUMN IF NOT EXISTS "cancellationReason" TEXT;');
+    } catch (_) {
+      // events_bookings table may not exist yet on a fresh DB — sync() will create it below
+    }
+
     // ── Step 2: Synchronize models (creates tables / columns that don't exist).
     //   alter:false is safe — it never drops columns or data.
     await sequelize.sync({ alter: false });

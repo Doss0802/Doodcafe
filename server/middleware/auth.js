@@ -73,4 +73,26 @@ const isAdmin = (req, res, next) => {
   next();
 };
 
-module.exports = { protect, requireRole, isAdmin };
+/**
+ * optionalAuth — Attaches req.user if a valid Bearer token is provided; otherwise proceeds as guest.
+ */
+const optionalAuth = async (req, res, next) => {
+  try {
+    const authHeader = req.headers.authorization;
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      const token = authHeader.split(' ')[1];
+      const decoded = jwt.verify(token, process.env.JWT_ACCESS_SECRET);
+      const user = await User.findByPk(decoded.id, {
+        attributes: { exclude: ['passwordHash', 'refreshToken'] },
+      });
+      if (user) {
+        req.user = user;
+      }
+    }
+  } catch (_) {
+    // Proceed gracefully as guest if token is absent/expired/invalid
+  }
+  next();
+};
+
+module.exports = { protect, requireRole, isAdmin, optionalAuth };

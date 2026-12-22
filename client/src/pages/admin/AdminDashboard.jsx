@@ -11,6 +11,7 @@ import {
   Printer,
   ExternalLink,
   Coffee,
+  Users,
 } from 'lucide-react';
 import axiosInstance from '../../api/axiosInstance';
 import { connectAdminSocket } from './adminSocket';
@@ -422,6 +423,18 @@ export default function AdminDashboard() {
               <p className="adm-kpi-label">All-Time Revenue</p>
               <p className="adm-kpi-val">₹{kpis.totalRevenue.toLocaleString('en-IN')}</p>
               <span className="adm-kpi-hint">{kpis.totalOrders} total lifetime orders</span>
+            </div>
+          </div>
+
+          {/* Card 3: Registered Cafe Customers */}
+          <div className="adm-kpi-card">
+            <div className="adm-kpi-icon-wrap" style={{ background: '#ECFDF5', color: '#059669' }}>
+              <Users size={20} />
+            </div>
+            <div>
+              <p className="adm-kpi-label">Cafe Customers</p>
+              <p className="adm-kpi-val">{(kpis.totalCustomers ?? 0).toLocaleString('en-IN')}</p>
+              <span className="adm-kpi-hint">Registered customer accounts</span>
             </div>
           </div>
         </div>

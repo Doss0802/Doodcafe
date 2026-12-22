@@ -154,6 +154,14 @@ const emitOffersUpdated = (payload = {}) => {
   ioInstance.of('/offers').emit('offers-updated', payload);
 };
 
+/**
+ * Notify a logged-in customer on /customer namespace when their event booking updates.
+ */
+const emitEventBookingUpdated = (booking) => {
+  if (!ioInstance || !booking || !booking.userId) return;
+  ioInstance.of('/customer').to(`user:${booking.userId}`).emit('event-booking-updated', booking);
+};
+
 const getIo = () => ioInstance;
 
 module.exports = {
@@ -162,5 +170,6 @@ module.exports = {
   emitOrderStatusUpdate,
   emitNewOffer,
   emitOffersUpdated,
+  emitEventBookingUpdated,
   getIo,
 };

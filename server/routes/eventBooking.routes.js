@@ -3,10 +3,11 @@ const { body, param } = require('express-validator');
 const {
   createEventBooking,
   getBookedSlots,
+  getMyEventBookings,
   getAdminEventBookings,
   cancelEventBooking,
 } = require('../controllers/eventBooking.controller');
-const { protect, requireRole } = require('../middleware/auth');
+const { protect, requireRole, optionalAuth } = require('../middleware/auth');
 const validate = require('../middleware/validate');
 
 const router = express.Router();
@@ -23,6 +24,7 @@ router.get('/booked', getBookedSlots);
  */
 router.post(
   '/',
+  optionalAuth,
   [
     body('name').trim().notEmpty().withMessage('Customer name is required').isLength({ max: 100 }),
     body('phone')
@@ -50,6 +52,12 @@ router.post(
 );
 
 /**
+ * PRIVATE: GET /api/event-bookings/my
+ * Returns logged-in customer's event bookings (newest first)
+ */
+router.get('/my', protect, getMyEventBookings);
+
+/**
  * ADMIN: GET /api/admin/event-bookings
  * Full list with personal data (admin only)
  */
@@ -63,7 +71,14 @@ router.patch(
   '/admin/:id/cancel',
   protect,
   requireRole('admin', 'manager'),
-  [param('id').notEmpty().withMessage('Booking ID required')],
+  [
+    param('id').notEmpty().withMessage('Booking ID required'),
+    body('cancellationReason')
+      .optional({ nullable: true, checkFalsy: true })
+      .trim()
+      .isLength({ max: 500 })
+      .withMessage('Cancellation reason cannot exceed 500 characters'),
+  ],
   validate,
   cancelEventBooking
 );

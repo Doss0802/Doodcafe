@@ -1,7 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import { io } from 'socket.io-client';
 import axiosInstance from '../api/axiosInstance';
+import useAuthStore from '../store/authStore';
+import { getSocketServerUrl } from './admin/adminSocket';
+import { rebindPushSubscriptionSilently } from '../hooks/usePushSubscription';
 import toast from 'react-hot-toast';
-import { CalendarDays, Clock, User, Phone, Sparkles, CheckCircle } from 'lucide-react';
+import { CalendarDays, Clock, User, Phone, Sparkles, CheckCircle, MessageSquare, AlertCircle } from 'lucide-react';
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -21,6 +25,7 @@ function fmt12(timeStr) {
 }
 
 export default function BookEvents() {
+  const { isAuthenticated, user } = useAuthStore();
   const today = new Date().toISOString().slice(0, 10);
 
   // Form state
@@ -34,17 +39,74 @@ export default function BookEvents() {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
-  // Booked slots
+  // Booked slots & logged-in customer's own bookings
   const [bookedSlots, setBookedSlots] = useState([]);
   const [loadingSlots, setLoadingSlots] = useState(true);
+  const [myBookings, setMyBookings] = useState([]);
+  const [loadingMyBookings, setLoadingMyBookings] = useState(false);
 
   // Auto-compute day of week
   const dayOfWeek = eventDate ? DAYS[new Date(eventDate + 'T00:00:00').getDay()] : '';
 
+  const fetchMyBookings = useCallback(async () => {
+    if (!isAuthenticated) {
+      setMyBookings([]);
+      return;
+    }
+    setLoadingMyBookings(true);
+    try {
+      const res = await axiosInstance.get('/event-bookings/my');
+      setMyBookings(res.data?.data || []);
+    } catch {
+      // Non-fatal
+    } finally {
+      setLoadingMyBookings(false);
+    }
+  }, [isAuthenticated]);
+
   useEffect(() => {
     document.title = 'Book an Event — Dood Cafe';
     fetchBookedSlots();
-  }, []);
+    if (isAuthenticated) {
+      fetchMyBookings();
+      rebindPushSubscriptionSilently('customer');
+    }
+  }, [isAuthenticated, fetchMyBookings]);
+
+  useEffect(() => {
+    if (!isAuthenticated) return undefined;
+    const token = typeof localStorage !== 'undefined' ? localStorage.getItem('accessToken') : null;
+    if (!token) return undefined;
+
+    const socket = io(`${getSocketServerUrl()}/customer`, {
+      path: '/socket.io',
+      transports: ['websocket', 'polling'],
+      withCredentials: true,
+      auth: (cb) => {
+        const latest = typeof localStorage !== 'undefined' ? localStorage.getItem('accessToken') : null;
+        cb({ token: latest });
+      },
+    });
+
+    const handleBookingUpdated = (updated) => {
+      if (!updated?.id) return;
+      setMyBookings((prev) => {
+        const exists = prev.some((b) => b.id === updated.id);
+        return exists ? prev.map((b) => (b.id === updated.id ? updated : b)) : [updated, ...prev];
+      });
+      fetchBookedSlots();
+      if (updated.status === 'cancelled') {
+        const reasonSuffix = updated.cancellationReason ? `: ${updated.cancellationReason}` : '';
+        toast.error(`Event "${updated.eventName}" cancelled${reasonSuffix}`, { duration: 6000 });
+      }
+    };
+
+    socket.on('event-booking-updated', handleBookingUpdated);
+    return () => {
+      socket.off('event-booking-updated', handleBookingUpdated);
+      socket.disconnect();
+    };
+  }, [isAuthenticated, user?.id]);
 
   const fetchBookedSlots = async () => {
     setLoadingSlots(true);
@@ -96,6 +158,10 @@ export default function BookEvents() {
       });
       setSubmitted(true);
       await fetchBookedSlots(); // refresh booked list
+      if (isAuthenticated) {
+        rebindPushSubscriptionSilently('customer');
+        fetchMyBookings();
+      }
       toast.success('🎉 Event booked successfully!');
     } catch (err) {
       toast.error(err.response?.data?.message || 'Booking failed. Please try again.');
@@ -333,6 +399,83 @@ export default function BookEvents() {
             )}
           </aside>
         </div>
+
+        {/* ── Logged-in Customer's Own Event Bookings ── */}
+        {isAuthenticated && (
+          <section className="mt-8 bg-white rounded-2xl border border-stone-200 p-5 sm:p-6 shadow-xs">
+            <div className="flex items-center justify-between gap-2 mb-4">
+              <div>
+                <h2 className="text-lg font-extrabold text-stone-900">My Event Bookings</h2>
+                <p className="text-xs text-stone-500">Live status, notes, and cafe updates for your bookings</p>
+              </div>
+              <button
+                type="button"
+                onClick={fetchMyBookings}
+                disabled={loadingMyBookings}
+                className="clay-btn clay-light px-3 py-1.5 text-xs font-bold border border-stone-200"
+              >
+                {loadingMyBookings ? 'Refreshing…' : 'Refresh'}
+              </button>
+            </div>
+
+            {loadingMyBookings && myBookings.length === 0 ? (
+              <p className="text-xs text-stone-500">Loading your event bookings…</p>
+            ) : myBookings.length === 0 ? (
+              <p className="text-xs text-stone-500">You have not placed any event bookings while signed in yet.</p>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                {myBookings.map((b) => (
+                  <div
+                    key={b.id}
+                    className={`rounded-xl border p-4 space-y-2 ${
+                      b.status === 'cancelled'
+                        ? 'bg-rose-50/40 border-rose-200'
+                        : 'bg-stone-50/60 border-stone-200'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="font-extrabold text-sm text-stone-900">{b.eventName}</span>
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border shrink-0 ${
+                          b.status === 'cancelled'
+                            ? 'bg-rose-100 text-rose-800 border-rose-300'
+                            : 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                        }`}
+                      >
+                        {b.status === 'cancelled' ? 'Cancelled' : 'Booked'}
+                      </span>
+                    </div>
+
+                    <div className="text-xs text-stone-600 flex flex-wrap gap-x-4 gap-y-1">
+                      <span className="inline-flex items-center gap-1">
+                        <CalendarDays size={12} /> {formatDate(b.eventDate)}
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <Clock size={12} /> {fmt12(b.startTime)} – {fmt12(b.endTime)}
+                      </span>
+                    </div>
+
+                    {b.notes && (
+                      <div className="text-xs bg-amber-50 border border-amber-200 text-amber-900 rounded-lg px-2.5 py-1.5 flex items-start gap-1.5">
+                        <MessageSquare size={12} className="text-amber-600 shrink-0 mt-0.5" />
+                        <span className="break-words">{b.notes}</span>
+                      </div>
+                    )}
+
+                    {b.status === 'cancelled' && b.cancellationReason && (
+                      <div className="text-xs bg-rose-100/80 border border-rose-200 text-rose-900 rounded-lg px-2.5 py-1.5 flex items-start gap-1.5">
+                        <AlertCircle size={12} className="text-rose-600 shrink-0 mt-0.5" />
+                        <span className="break-words">
+                          <strong>Reason:</strong> {b.cancellationReason}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
       </div>
     </main>
   );

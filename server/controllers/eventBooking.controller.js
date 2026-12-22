@@ -1,6 +1,8 @@
 const { Op } = require('sequelize');
 const EventBooking = require('../models/EventBooking');
 const ApiResponse = require('../utils/ApiResponse');
+const { notifyCustomerEventCancelled } = require('../services/push');
+const { emitEventBookingUpdated } = require('../admin/admin.socket');
 
 /**
  * PUBLIC: GET /api/event-bookings/booked
@@ -74,6 +76,7 @@ const createEventBooking = async (req, res, next) => {
     }
 
     const booking = await EventBooking.create({
+      userId: req.user?.id || null,
       name: name.trim(),
       phone: phone.trim(),
       eventDate,
@@ -88,6 +91,27 @@ const createEventBooking = async (req, res, next) => {
       statusCode: 201,
       message: 'Event booked successfully',
       data: booking,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * PRIVATE: GET /api/event-bookings/my
+ * Returns logged-in customer's event bookings (newest first)
+ */
+const getMyEventBookings = async (req, res, next) => {
+  try {
+    const bookings = await EventBooking.findAll({
+      where: { userId: req.user.id },
+      order: [['createdAt', 'DESC']],
+    });
+
+    return ApiResponse.success(res, {
+      statusCode: 200,
+      message: 'Your event bookings fetched successfully',
+      data: bookings,
     });
   } catch (error) {
     next(error);
@@ -124,6 +148,9 @@ const getAdminEventBookings = async (req, res, next) => {
 const cancelEventBooking = async (req, res, next) => {
   try {
     const { id } = req.params;
+    const rawReason = req.body?.cancellationReason;
+    const cancellationReason =
+      typeof rawReason === 'string' && rawReason.trim() ? rawReason.trim().slice(0, 500) : null;
 
     const booking = await EventBooking.findByPk(id);
     if (!booking) {
@@ -133,12 +160,23 @@ const cancelEventBooking = async (req, res, next) => {
       });
     }
 
-    await booking.update({ status: 'cancelled' });
+    await booking.update({
+      status: 'cancelled',
+      cancellationReason,
+    });
+
+    const plain = booking.toJSON();
+    if (plain.userId) {
+      try {
+        emitEventBookingUpdated(plain);
+        notifyCustomerEventCancelled(plain);
+      } catch (_) {}
+    }
 
     return ApiResponse.success(res, {
       statusCode: 200,
       message: 'Event booking cancelled successfully',
-      data: booking,
+      data: plain,
     });
   } catch (error) {
     next(error);
@@ -148,6 +186,7 @@ const cancelEventBooking = async (req, res, next) => {
 module.exports = {
   getBookedSlots,
   createEventBooking,
+  getMyEventBookings,
   getAdminEventBookings,
   cancelEventBooking,
 };
