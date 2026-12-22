@@ -1,12 +1,18 @@
-const { Op } = require('sequelize');
+const { Op, fn, col, literal } = require('sequelize');
 const Order = require('../models/Order');
 const User = require('../models/User');
 const ApiResponse = require('../utils/ApiResponse');
 const { emitOrderStatusUpdate } = require('../admin/admin.socket');
 const { notifyCustomerOrderCompleted } = require('../services/push');
 
+const ACTIVE_STATUSES = ['pending', 'confirmed', 'preparing', 'ready'];
+const COMPLETED_STATUSES = ['delivered', 'handed_over'];
+const HISTORY_ALLOWED_TYPES = ['takeaway', 'dine-in', 'delivery'];
+const HISTORY_ALLOWED_STATUSES = ['all', 'open', 'completed', 'cancelled'];
+const MAX_HISTORY_DAYS = 92;
+
 /**
- * Helper to compute start & end of current day in Asia/Kolkata timezone
+ * Helper to compute start & end of day in Asia/Kolkata timezone
  */
 const getKolkataDayBounds = (dateStr) => {
   let targetDate = dateStr;
@@ -17,6 +23,157 @@ const getKolkataDayBounds = (dateStr) => {
   const startOfDay = new Date(`${targetDate}T00:00:00+05:30`);
   const endOfDay = new Date(`${targetDate}T23:59:59.999+05:30`);
   return { startOfDay, endOfDay, dateStr: targetDate };
+};
+
+const escapeLike = (str) => String(str || '').replace(/[\\%_]/g, '\\$&');
+
+const isValidIstDateStr = (str) => {
+  if (typeof str !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(str)) return false;
+  const [y, m, d] = str.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+};
+
+const validateHistoryParams = (query = {}) => {
+  const type = typeof query.type === 'string' ? query.type.trim() : '';
+  if (!HISTORY_ALLOWED_TYPES.includes(type)) {
+    return { error: 'Query param "type" is required and must be takeaway, dine-in, or delivery.' };
+  }
+
+  const todayStr = getKolkataDayBounds().dateStr;
+  const from = query.from ? String(query.from).trim() : todayStr;
+  const to = query.to ? String(query.to).trim() : todayStr;
+
+  if (!isValidIstDateStr(from) || !isValidIstDateStr(to)) {
+    return { error: 'Invalid date format. "from" and "to" must be YYYY-MM-DD.' };
+  }
+
+  const fromMs = Date.parse(`${from}T00:00:00+05:30`);
+  const toMs = Date.parse(`${to}T00:00:00+05:30`);
+  if (fromMs > toMs) {
+    return { error: '"from" date cannot be after "to" date.' };
+  }
+
+  const daySpan = Math.round((toMs - fromMs) / (24 * 60 * 60 * 1000)) + 1;
+  if (daySpan > MAX_HISTORY_DAYS) {
+    return { error: `Date range cannot exceed ${MAX_HISTORY_DAYS} days.` };
+  }
+
+  const status = query.status ? String(query.status).trim().toLowerCase() : 'all';
+  if (!HISTORY_ALLOWED_STATUSES.includes(status)) {
+    return { error: 'Invalid "status". Allowed: all, open, completed, cancelled.' };
+  }
+
+  const rawPage = query.page !== undefined ? Number(query.page) : 1;
+  if (!Number.isInteger(rawPage) || rawPage < 1) {
+    return { error: '"page" must be an integer >= 1.' };
+  }
+
+  const rawLimit = query.limit !== undefined ? Number(query.limit) : 25;
+  if (!Number.isInteger(rawLimit) || rawLimit < 1 || rawLimit > 100) {
+    return { error: '"limit" must be an integer between 1 and 100.' };
+  }
+
+  const { startOfDay } = getKolkataDayBounds(from);
+  const { endOfDay } = getKolkataDayBounds(to);
+  const q = typeof query.q === 'string' ? query.q.trim().slice(0, 100) : '';
+
+  return {
+    type,
+    from,
+    to,
+    startOfDay,
+    endOfDay,
+    status,
+    q,
+    page: rawPage,
+    limit: rawLimit,
+  };
+};
+
+const serializeStaffOrder = (o, resolvedType) => {
+  const plain = typeof o?.toJSON === 'function' ? o.toJSON() : o;
+  const customerName = plain.customerName || plain.user?.name || 'Customer';
+  const customerPhone = plain.customerPhone || plain.user?.phone || '';
+  const billNumber = plain.billNumber || `ORD-${plain.orderNumber || String(plain.id).slice(-5)}`;
+  const orderType = resolvedType || plain.orderType;
+
+  const base = {
+    id: plain.id,
+    orderNumber: plain.orderNumber,
+    billNumber,
+    customerName,
+    customerPhone,
+    items: Array.isArray(plain.items) ? plain.items : [],
+    specialInstructions: plain.specialInstructions || '',
+    totalAmount: plain.totalAmount,
+    paymentMode: plain.paymentMode,
+    paymentStatus: plain.paymentStatus || (plain.paymentMode === 'cash' ? 'cod' : 'paid'),
+    status: plain.status,
+    handedOverAt: plain.handedOverAt || null,
+    createdAt: plain.createdAt,
+  };
+
+  if (orderType === 'takeaway') {
+    return {
+      ...base,
+      locationDetails: plain.customer_location || plain.deliveryAddress || 'Dood Cafe Counter',
+    };
+  }
+
+  if (orderType === 'dine-in') {
+    return {
+      ...base,
+      tableNumber: plain.tableNumber || null,
+      tableNo: plain.tableNumber || plain.tableNo || null,
+      deliveryAddress: plain.deliveryAddress || null,
+      customer_location: plain.customer_location || null,
+    };
+  }
+
+  // Delivery order view (includes address)
+  return {
+    ...base,
+    orderType: 'delivery',
+    deliveryAddress: plain.deliveryAddress || plain.customer_location || null,
+    customer_location: plain.customer_location || plain.deliveryAddress || null,
+  };
+};
+
+const buildHistorySummary = (aggRows = [], role = 'staff') => {
+  let totalOrders = 0;
+  let completed = 0;
+  let cancelled = 0;
+  let open = 0;
+  let completedSales = 0;
+
+  for (const row of aggRows) {
+    const cnt = Number(row.count) || 0;
+    const amt = Number(row.sales) || 0;
+    const st = String(row.status || '');
+    totalOrders += cnt;
+    if (COMPLETED_STATUSES.includes(st)) {
+      completed += cnt;
+      completedSales += amt;
+    } else if (st === 'cancelled') {
+      cancelled += cnt;
+    } else if (ACTIVE_STATUSES.includes(st)) {
+      open += cnt;
+    }
+  }
+
+  const summary = {
+    totalOrders,
+    completed,
+    cancelled,
+    open,
+  };
+
+  if (['admin', 'manager'].includes(role)) {
+    summary.sales = Number(completedSales.toFixed(2));
+  }
+
+  return summary;
 };
 
 /**
@@ -97,51 +254,7 @@ const getStaffOrders = async (req, res, next) => {
     });
 
     // Sanitize and format outputs specific to staff view
-    const formattedOrders = orders.map((o) => {
-      const plain = o.toJSON();
-      const customerName = plain.customerName || plain.user?.name || 'Customer';
-      const customerPhone = plain.customerPhone || plain.user?.phone || '';
-      const billNumber = plain.billNumber || `ORD-${plain.orderNumber || String(plain.id).slice(-5)}`;
-
-      if (resolvedType === 'takeaway') {
-        return {
-          id: plain.id,
-          orderNumber: plain.orderNumber,
-          billNumber,
-          customerName,
-          customerPhone,
-          locationDetails: plain.customer_location || plain.deliveryAddress || 'Dood Cafe Counter',
-          items: Array.isArray(plain.items) ? plain.items : [],
-          specialInstructions: plain.specialInstructions || '',
-          totalAmount: plain.totalAmount,
-          paymentMode: plain.paymentMode,
-          paymentStatus: plain.paymentStatus || (plain.paymentMode === 'cash' ? 'cod' : 'paid'),
-          status: plain.status,
-          handedOverAt: plain.handedOverAt,
-          createdAt: plain.createdAt,
-        };
-      } else {
-        // Dine-in order view (clean & focused)
-        return {
-          id: plain.id,
-          orderNumber: plain.orderNumber,
-          billNumber,
-          customerName,
-          customerPhone,
-          tableNumber: plain.tableNumber || null,
-          tableNo: plain.tableNumber || plain.tableNo || null,
-          deliveryAddress: plain.deliveryAddress || null,
-          customer_location: plain.customer_location || null,
-          items: Array.isArray(plain.items) ? plain.items : [],
-          specialInstructions: plain.specialInstructions || '',
-          totalAmount: plain.totalAmount,
-          paymentMode: plain.paymentMode,
-          paymentStatus: plain.paymentStatus || (plain.paymentMode === 'cash' ? 'cod' : 'paid'),
-          status: plain.status,
-          createdAt: plain.createdAt,
-        };
-      }
-    });
+    const formattedOrders = orders.map((o) => serializeStaffOrder(o, resolvedType));
 
     return ApiResponse.success(res, {
       statusCode: 200,
@@ -458,8 +571,115 @@ const updateStaffOrderStatus = async (req, res, next) => {
   }
 };
 
+/**
+ * ─── 6. Per-Type Order History (Paginated + Date Range + Summary) ────────────
+ * @route GET /api/v1/staff/orders/history?type=takeaway|dine-in|delivery&from&to&status&q&page&limit
+ * @access Private (admin, manager, staff)
+ */
+const getStaffOrderHistory = async (req, res, next) => {
+  try {
+    const parsed = validateHistoryParams(req.query);
+    if (parsed.error) {
+      return ApiResponse.error(res, {
+        statusCode: 400,
+        message: parsed.error,
+      });
+    }
+
+    const { type, startOfDay, endOfDay, status, q, page, limit } = parsed;
+
+    const baseAndConditions = [
+      {
+        [Op.or]: [
+          { paymentMode: { [Op.or]: [{ [Op.ne]: 'upi' }, null] } },
+          { paymentMode: 'upi', paymentStatus: 'paid' },
+        ],
+      },
+    ];
+
+    const rangeWhere = {
+      orderType: type,
+      createdAt: { [Op.between]: [startOfDay, endOfDay] },
+      [Op.and]: baseAndConditions,
+    };
+
+    // DB aggregate summary over the whole date range (ignores q and status filters)
+    const aggRows = await Order.findAll({
+      where: rangeWhere,
+      attributes: [
+        'status',
+        [fn('COUNT', col('id')), 'count'],
+        [fn('COALESCE', fn('SUM', literal('CAST("totalAmount" AS NUMERIC)')), 0), 'sales'],
+      ],
+      group: ['status'],
+      raw: true,
+    });
+    const summary = buildHistorySummary(aggRows, req.user?.role);
+
+    // List query with status and search filters
+    const listAndConditions = [...baseAndConditions];
+    if (status === 'open') {
+      listAndConditions.push({ status: { [Op.in]: ACTIVE_STATUSES } });
+    } else if (status === 'completed') {
+      listAndConditions.push({ status: { [Op.in]: COMPLETED_STATUSES } });
+    } else if (status === 'cancelled') {
+      listAndConditions.push({ status: 'cancelled' });
+    }
+
+    if (q) {
+      const pattern = `%${escapeLike(q)}%`;
+      listAndConditions.push({
+        [Op.or]: [
+          { billNumber: { [Op.iLike]: pattern } },
+          { customerName: { [Op.iLike]: pattern } },
+          { customerPhone: { [Op.iLike]: pattern } },
+          { tableNumber: { [Op.iLike]: pattern } },
+        ],
+      });
+    }
+
+    const offset = (page - 1) * limit;
+    const { count: total, rows } = await Order.findAndCountAll({
+      where: {
+        orderType: type,
+        createdAt: { [Op.between]: [startOfDay, endOfDay] },
+        [Op.and]: listAndConditions,
+      },
+      include: [
+        {
+          model: User,
+          as: 'user',
+          attributes: ['id', 'name', 'phone'],
+        },
+      ],
+      order: [['createdAt', 'DESC']],
+      limit,
+      offset,
+    });
+
+    const orders = rows.map((o) => serializeStaffOrder(o, type));
+
+    return ApiResponse.success(res, {
+      statusCode: 200,
+      data: {
+        orders,
+        pagination: {
+          page,
+          limit,
+          total,
+          hasMore: offset + orders.length < total,
+        },
+        summary,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   getStaffOrders,
+  getStaffOrderHistory,
   lookupTakeawayOrder,
   markOrderHandedOver,
   markOrderPaid,

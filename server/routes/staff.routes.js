@@ -2,6 +2,7 @@ const express = require('express');
 const { body, param, query } = require('express-validator');
 const {
   getStaffOrders,
+  getStaffOrderHistory,
   lookupTakeawayOrder,
   markOrderHandedOver,
   markOrderPaid,
@@ -29,6 +30,12 @@ router.get(
   validate,
   getStaffOrders
 );
+
+/**
+ * @route  GET /api/v1/staff/orders/history
+ * @desc   Fetch paginated per-type order history with IST date range and summary
+ */
+router.get('/orders/history', getStaffOrderHistory);
 
 /**
  * @route  GET /api/v1/staff/orders/lookup/:billNumber
