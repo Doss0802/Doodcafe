@@ -87,7 +87,7 @@ export default function Bill({ order, config = BILL_CONFIG, className = '', inne
         <div className="bill-biz-addr">{cfg.address}</div>
         <div className="bill-biz-contact">Email: {cfg.email}</div>
         <div className="bill-biz-contact">Phone: {cfg.phone}</div>
-        <div className="bill-biz-contact">GST: {cfg.gstin}</div>
+        {cfg.gstin && <div className="bill-biz-contact">GST: {cfg.gstin}</div>}
         <div className="bill-doc-title">INVOICE</div>
       </div>
 
@@ -159,7 +159,7 @@ export default function Bill({ order, config = BILL_CONFIG, className = '', inne
             <span>Sub Total : INR</span>
             <span>{bill.subtotal.toFixed(2)}</span>
           </div>
-          {cfg.showTaxLines && (
+          {bill.showTaxLines && (
             <>
               <div className="bill-summary-row">
                 <span>CGST ({bill.halfTaxPercent}%) : INR</span>

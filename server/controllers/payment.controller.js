@@ -7,6 +7,7 @@ const MenuItem = require('../models/MenuItem');
 const ApiResponse = require('../utils/ApiResponse');
 const { emitNewOrder } = require('../admin/admin.socket');
 const { notifyStaffNewOrder } = require('../services/push');
+const { computeTotals } = require('../utils/gst');
 
 const getPaytmConfig = () => {
   const isProduction = process.env.PAYTM_ENV === 'production';
@@ -133,7 +134,6 @@ const initiatePayment = async (req, res, next) => {
     }
 
     const enrichedItems = [];
-    let totalAmount = 0;
 
     for (const item of items) {
       const itemId = item.menuItemId || item.id || item._id;
@@ -170,7 +170,6 @@ const initiatePayment = async (req, res, next) => {
       }
 
       const dbPrice = Number(menuItem.price);
-      totalAmount += dbPrice * qty;
 
       enrichedItems.push({
         menuItemId: menuItem.id,
@@ -179,6 +178,8 @@ const initiatePayment = async (req, res, next) => {
         quantity: qty,
       });
     }
+
+    const totals = computeTotals(enrichedItems);
 
     const fallbackLocation = 'Coimbatore, Tamil Nadu';
     const fallbackCoords = { lat: 11.0168, lng: 76.9558 };
@@ -201,7 +202,10 @@ const initiatePayment = async (req, res, next) => {
       return await Order.create({
         userId: req.user.id,
         items: enrichedItems,
-        totalAmount: parseFloat(totalAmount.toFixed(2)),
+        subtotal: totals.subtotal,
+        taxAmount: totals.taxAmount,
+        taxRate: totals.taxRate,
+        totalAmount: totals.totalAmount,
         orderType: resolvedOrderType,
         paymentMode: 'upi',
         paymentStatus: 'pending',
@@ -555,13 +559,16 @@ const getPaymentStatus = async (req, res, next) => {
       }
     }
 
-    // Return ONLY { orderId (order number), paymentStatus, paymentMode, totalAmount }
+    // Return ONLY { orderId (order number), paymentStatus, paymentMode, subtotal, taxAmount, taxRate, totalAmount }
     return ApiResponse.success(res, {
       statusCode: 200,
       data: {
         orderId: order.orderNumber,
         paymentStatus: order.paymentStatus,
         paymentMode: order.paymentMode,
+        subtotal: order.subtotal,
+        taxAmount: order.taxAmount,
+        taxRate: order.taxRate,
         totalAmount: order.totalAmount,
       },
     });

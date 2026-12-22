@@ -6,7 +6,7 @@ import useAuthStore from '../store/authStore';
 import axiosInstance from '../api/axiosInstance';
 import OrderPlacedConfirmation from '../components/OrderPlacedConfirmation';
 import toast from 'react-hot-toast';
-import { BILL_CONFIG } from '../config/billConfig';
+import { computeTotals, GST_RATE_PERCENT } from '../utils/gst';
 
 const ENABLE_ONLINE_PAYMENT = import.meta.env.VITE_ENABLE_ONLINE_PAYMENT === 'true';
 
@@ -152,7 +152,10 @@ export default function Checkout() {
           timeStyle: 'short',
         }),
         items: (fullOrder?.items && fullOrder.items.length > 0 ? fullOrder.items : items),
-        totalAmount: fullOrder?.totalAmount || statusData.totalAmount || totalAmount,
+        subtotal: fullOrder?.subtotal ?? statusData?.subtotal ?? subtotal,
+        taxAmount: fullOrder?.taxAmount ?? statusData?.taxAmount ?? taxAmount,
+        taxRate: fullOrder?.taxRate ?? statusData?.taxRate ?? GST_RATE_PERCENT,
+        totalAmount: fullOrder?.totalAmount ?? statusData?.totalAmount ?? totalAmount,
         paymentMode: 'upi',
         paymentStatus: 'paid',
         orderType: fullOrder?.orderType || selectedOrderType,
@@ -258,7 +261,7 @@ export default function Checkout() {
   }, [items.length, searchParams, navigate, showConfirmationModal]);
 
   const displayItems = items;
-  const totalAmount = displayItems.reduce((s, i) => s + i.price * i.quantity, 0);
+  const { subtotal, taxAmount, totalAmount } = computeTotals(displayItems);
 
   // ── Geolocation & Reverse Geocoding Auto-Fill ──────────────────────────────
   const handleFetchLiveLocation = () => {
@@ -502,7 +505,10 @@ export default function Checkout() {
           timeStyle: 'short',
         }),
         items: (createdOrder.items && createdOrder.items.length > 0 ? createdOrder.items : items),
-        totalAmount: createdOrder.totalAmount || totalAmount,
+        subtotal: createdOrder.subtotal ?? subtotal,
+        taxAmount: createdOrder.taxAmount ?? taxAmount,
+        taxRate: createdOrder.taxRate ?? GST_RATE_PERCENT,
+        totalAmount: createdOrder.totalAmount ?? totalAmount,
         paymentMode: createdOrder.paymentMode || payload.paymentMode,
         paymentStatus: createdOrder.paymentStatus || (resolvedMode === 'cash' ? 'cod' : 'pending'),
         orderType: payload.orderType,
@@ -928,15 +934,19 @@ export default function Checkout() {
                 <span>{displayItems.reduce((s, i) => s + i.quantity, 0)}</span>
               </div>
               <div className="summary-subtotal-row">
-                <span>Sub Total</span>
-                <span>₹{(totalAmount / (1 + BILL_CONFIG.taxRatePercent / 100)).toFixed(2)}</span>
+                <span>Subtotal</span>
+                <span>₹{subtotal.toFixed(2)}</span>
+              </div>
+              <div className="summary-subtotal-row">
+                <span>GST ({GST_RATE_PERCENT}%)</span>
+                <span>₹{taxAmount.toFixed(2)}</span>
               </div>
             </div>
             <div className="summary-total">
               <span>Total</span>
-              <span className="total-amount">₹{totalAmount}</span>
+              <span className="total-amount">₹{totalAmount.toFixed(2)}</span>
             </div>
-            <p className="summary-note">{BILL_CONFIG.footerNote}</p>
+            <p className="summary-note">5% GST is added on menu prices</p>
 
             {/* Desktop Place Order Button inside Order Summary card */}
             <button
@@ -950,7 +960,7 @@ export default function Checkout() {
               {placing ? (
                 <span className="loading-spinner" />
               ) : (
-                <><CheckCircle size={18} /> Place Order · ₹{totalAmount}</>
+                <><CheckCircle size={18} /> Place Order · ₹{totalAmount.toFixed(2)}</>
               )}
             </button>
           </div>
@@ -984,7 +994,7 @@ export default function Checkout() {
         <div className="checkout-mobile-bar-inner">
           <div className="checkout-mobile-total">
             <span className="checkout-mobile-total-label">Total</span>
-            <span className="checkout-mobile-total-val">₹{totalAmount}</span>
+            <span className="checkout-mobile-total-val">₹{totalAmount.toFixed(2)}</span>
           </div>
           <button
             type="submit"

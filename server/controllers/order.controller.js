@@ -7,6 +7,7 @@ const Category = require('../models/Category');
 const ApiResponse = require('../utils/ApiResponse');
 const { emitNewOrder, emitOrderStatusUpdate } = require('../admin/admin.socket');
 const { notifyStaffNewOrder, notifyStaffOrderCancelled } = require('../services/push');
+const { computeTotals } = require('../utils/gst');
 
 // @desc   Place a new order with stock & availability validation
 // @route  POST /api/v1/orders
@@ -81,7 +82,6 @@ const placeOrder = async (req, res, next) => {
     }
 
     const enrichedItems = [];
-    let totalAmount = 0;
 
     for (const item of items) {
       const itemId = item.menuItemId || item.id || item._id;
@@ -120,7 +120,6 @@ const placeOrder = async (req, res, next) => {
 
       // Always use server database price - never trust client-sent price or total
       const dbPrice = Number(menuItem.price);
-      totalAmount += dbPrice * qty;
 
       enrichedItems.push({
         menuItemId: menuItem.id,
@@ -129,6 +128,8 @@ const placeOrder = async (req, res, next) => {
         quantity: qty,
       });
     }
+
+    const totals = computeTotals(enrichedItems);
 
     const fallbackLocation = 'Coimbatore, Tamil Nadu';
     const fallbackCoords = { lat: 11.0168, lng: 76.9558 };
@@ -152,7 +153,10 @@ const placeOrder = async (req, res, next) => {
       return await Order.create({
         userId: req.user.id,
         items: enrichedItems,
-        totalAmount: parseFloat(totalAmount.toFixed(2)),
+        subtotal: totals.subtotal,
+        taxAmount: totals.taxAmount,
+        taxRate: totals.taxRate,
+        totalAmount: totals.totalAmount,
         orderType: resolvedOrderType,
         paymentMode: resolvedPaymentMode,
         paymentStatus: resolvedPaymentStatus,

@@ -140,7 +140,9 @@ export function buildBillData(order = {}, config = BILL_CONFIG) {
       ? Number(serverTotal.toFixed(2))
       : Number(items.reduce((sum, it) => sum + it.total, 0).toFixed(2));
 
-  const rate = Number(mergedConfig.taxRatePercent) || 0;
+  const hasStoredTax = order?.taxAmount !== null && order?.taxAmount !== undefined;
+  const serverTaxRate = parseFiniteNumber(order?.taxRate);
+  const rate = hasStoredTax && serverTaxRate !== null ? serverTaxRate : (Number(mergedConfig.taxRatePercent) || 0);
   const serverSubtotal = parseFiniteNumber(order?.subtotal ?? order?.subTotal);
   const serverTax = parseFiniteNumber(order?.tax ?? order?.taxAmount);
   const serverCgst = parseFiniteNumber(order?.cgst);
@@ -172,9 +174,10 @@ export function buildBillData(order = {}, config = BILL_CONFIG) {
     cgst = Number(serverCgst.toFixed(2));
     sgst = Number(serverSgst.toFixed(2));
   } else {
-    const halfCents = Math.round((tax * 100) / 2);
+    const taxPaise = Math.round(tax * 100);
+    const halfCents = hasStoredTax ? Math.floor(taxPaise / 2) : Math.round(taxPaise / 2);
     cgst = Number((halfCents / 100).toFixed(2));
-    sgst = Number((tax - cgst).toFixed(2));
+    sgst = Number(((taxPaise - halfCents) / 100).toFixed(2));
   }
 
   const rawPaymentStatus = String(order?.paymentStatus || 'pending').toLowerCase().trim();
@@ -247,6 +250,7 @@ export function buildBillData(order = {}, config = BILL_CONFIG) {
     cgst,
     sgst,
     halfTaxPercent: rate / 2,
+    showTaxLines: hasStoredTax || Boolean(mergedConfig.showTaxLines),
     total,
     paymentMethod: normalizePaymentMethod(order?.paymentMode),
     paymentStatus: normalizePaymentStatus(rawPaymentStatus),
@@ -381,7 +385,7 @@ export function buildWhatsAppBillText(order = {}, config = BILL_CONFIG) {
   lines.push(dashLine);
   lines.push(`Items : ${b.itemCount}`);
   lines.push(`Sub Total : INR ${b.subtotal.toFixed(2)}`);
-  if (c.showTaxLines) {
+  if (b.showTaxLines) {
     lines.push(`CGST (${b.halfTaxPercent}%) : INR ${b.cgst.toFixed(2)}`);
     lines.push(`SGST (${b.halfTaxPercent}%) : INR ${b.sgst.toFixed(2)}`);
   }

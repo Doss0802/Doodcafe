@@ -319,7 +319,7 @@ export default function OrderHistory({
         {hasSales && (
           <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 col-span-2 sm:col-span-1">
             <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-800 block">
-              Completed Sales
+              Sales (incl. GST)
             </span>
             <span className="text-lg font-extrabold text-stone-900 font-mono">
               ₹{Number(summary.sales || 0).toLocaleString('en-IN')}

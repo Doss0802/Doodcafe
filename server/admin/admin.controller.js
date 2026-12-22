@@ -56,7 +56,7 @@ const getDashboardTrends = async (req, res, next) => {
       if (!groups[key]) {
         groups[key] = { label: key, revenue: 0, orderCount: 0 };
       }
-      groups[key].revenue += Number(ord.totalAmount || 0);
+      groups[key].revenue += Number(ord.subtotal ?? ord.totalAmount ?? 0);
       groups[key].orderCount += 1;
     }
 
@@ -289,35 +289,37 @@ const getOverviewKPIs = async (req, res, next) => {
     ] = await Promise.all([
       Order.findAll({
         where: { createdAt: { [Op.gte]: todayStart }, status: { [Op.ne]: 'cancelled' } },
-        attributes: ['totalAmount'],
+        attributes: ['subtotal', 'totalAmount'],
       }),
       Order.findAll({
         where: { createdAt: { [Op.gte]: weekStart }, status: { [Op.ne]: 'cancelled' } },
-        attributes: ['totalAmount'],
+        attributes: ['subtotal', 'totalAmount'],
       }),
       Order.findAll({
         where: { createdAt: { [Op.gte]: monthStart }, status: { [Op.ne]: 'cancelled' } },
-        attributes: ['totalAmount'],
+        attributes: ['subtotal', 'totalAmount'],
       }),
       Order.findAll({
         where: { status: { [Op.ne]: 'cancelled' } },
-        attributes: ['totalAmount'],
+        attributes: ['subtotal', 'taxAmount', 'totalAmount'],
       }),
       Order.count(),
       User.count({ where: { role: 'customer' } }),
       MenuItem.count({ where: { available: true } }),
     ]);
 
-    const todaySales = todayOrders.reduce((sum, o) => sum + Number(o.totalAmount || 0), 0);
+    const orderNetRevenue = (o) => Number(o.subtotal ?? o.totalAmount ?? 0);
+    const todaySales = todayOrders.reduce((sum, o) => sum + orderNetRevenue(o), 0);
     const todayOrdersCount = todayOrders.length;
 
-    const weeklySales = weekOrders.reduce((sum, o) => sum + Number(o.totalAmount || 0), 0);
+    const weeklySales = weekOrders.reduce((sum, o) => sum + orderNetRevenue(o), 0);
     const weeklyOrdersCount = weekOrders.length;
 
-    const monthlySales = monthOrders.reduce((sum, o) => sum + Number(o.totalAmount || 0), 0);
+    const monthlySales = monthOrders.reduce((sum, o) => sum + orderNetRevenue(o), 0);
     const monthlyOrdersCount = monthOrders.length;
 
-    const totalRevenue = allOrders.reduce((sum, o) => sum + Number(o.totalAmount || 0), 0);
+    const totalRevenue = allOrders.reduce((sum, o) => sum + orderNetRevenue(o), 0);
+    const gstCollected = allOrders.reduce((sum, o) => sum + Number(o.taxAmount || 0), 0);
 
     return ApiResponse.success(res, {
       statusCode: 200,
@@ -329,6 +331,7 @@ const getOverviewKPIs = async (req, res, next) => {
         monthlySales: Math.round(monthlySales),
         monthlyOrdersCount,
         totalRevenue: Math.round(totalRevenue),
+        gstCollected: Number(gstCollected.toFixed(2)),
         totalOrders: totalOrdersCount,
         totalCustomers,
         totalMenuItems,

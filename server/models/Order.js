@@ -40,6 +40,30 @@ const Order = sequelize.define('Order', {
       return rawValue !== null ? parseFloat(rawValue) : 0;
     },
   },
+  subtotal: {
+    type: DataTypes.DECIMAL(10, 2),
+    allowNull: true,
+    get() {
+      const rawValue = this.getDataValue('subtotal');
+      return rawValue !== null && rawValue !== undefined ? parseFloat(rawValue) : null;
+    },
+  },
+  taxAmount: {
+    type: DataTypes.DECIMAL(10, 2),
+    allowNull: true,
+    get() {
+      const rawValue = this.getDataValue('taxAmount');
+      return rawValue !== null && rawValue !== undefined ? parseFloat(rawValue) : null;
+    },
+  },
+  taxRate: {
+    type: DataTypes.DECIMAL(5, 2),
+    allowNull: true,
+    get() {
+      const rawValue = this.getDataValue('taxRate');
+      return rawValue !== null && rawValue !== undefined ? parseFloat(rawValue) : null;
+    },
+  },
   orderType: {
     type: DataTypes.ENUM('takeaway', 'delivery', 'dine-in'),
     defaultValue: 'takeaway',

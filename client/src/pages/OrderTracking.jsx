@@ -222,6 +222,18 @@ export default function OrderTracking() {
                 <span>₹{((Number(it.price) || 0) * (Number(it.quantity) || 1)).toFixed(2)}</span>
               </div>
             ))}
+            {order.taxAmount != null && (
+              <>
+                <div className="tracking-item-row">
+                  <span>Subtotal</span>
+                  <span>₹{Number(order.subtotal ?? 0).toFixed(2)}</span>
+                </div>
+                <div className="tracking-item-row">
+                  <span>GST ({Number(order.taxRate ?? 5)}%)</span>
+                  <span>₹{Number(order.taxAmount).toFixed(2)}</span>
+                </div>
+              </>
+            )}
             <div className="tracking-total-row">
               <span>Total</span>
               <span className="tracking-total">₹{Number(order.totalAmount || 0).toFixed(2)}</span>

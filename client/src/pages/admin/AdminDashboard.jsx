@@ -183,6 +183,7 @@ export default function AdminDashboard() {
     monthlySales: 0,
     monthlyOrdersCount: 0,
     totalRevenue: 0,
+    gstCollected: 0,
     totalOrders: 0,
     totalCustomers: 0,
   });
@@ -391,7 +392,9 @@ export default function AdminDashboard() {
             <div>
               <p className="adm-kpi-label">All-Time Revenue</p>
               <p className="adm-kpi-val">₹{kpis.totalRevenue.toLocaleString('en-IN')}</p>
-              <span className="adm-kpi-hint">{kpis.totalOrders} total lifetime orders</span>
+              <span className="adm-kpi-hint">
+                {kpis.totalOrders} orders · GST collected: ₹{Number(kpis.gstCollected || 0).toLocaleString('en-IN')}
+              </span>
             </div>
           </div>
 

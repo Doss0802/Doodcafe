@@ -113,6 +113,18 @@ function OrderCard({ order, orderNumber }) {
                   </span>
                 </div>
               ))}
+              {order.taxAmount != null && (
+                <>
+                  <div className="flex items-center justify-between gap-2 text-stone-600 font-medium pt-1 border-t border-stone-200/70">
+                    <span>Subtotal</span>
+                    <span>₹{Number(order.subtotal ?? 0).toFixed(2)}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 text-stone-600 font-medium">
+                    <span>GST ({Number(order.taxRate ?? 5)}%)</span>
+                    <span>₹{Number(order.taxAmount).toFixed(2)}</span>
+                  </div>
+                </>
+              )}
               <div className="pt-1.5 mt-1.5 border-t border-stone-200 flex items-center justify-between font-bold text-stone-900">
                 <span>Total ({(order.paymentMode || 'cash').toUpperCase()})</span>
                 <span>₹{Number(order.totalAmount || 0).toFixed(2)}</span>

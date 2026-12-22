@@ -2,6 +2,7 @@ import { X, Plus, Minus, Trash2, ShoppingBag } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import useCartStore from '../store/cartStore';
 import useAuthStore from '../store/authStore';
+import { computeTotals, GST_RATE_PERCENT } from '../utils/gst';
 
 export default function CartDrawer() {
   const { items, isOpen, closeCart, updateQuantity, removeItem, orderType } = useCartStore();
@@ -9,7 +10,7 @@ export default function CartDrawer() {
   const navigate = useNavigate();
 
   const totalItems = items.reduce((s, i) => s + i.quantity, 0);
-  const totalAmount = items.reduce((s, i) => s + i.price * i.quantity, 0);
+  const { subtotal, taxAmount, totalAmount } = computeTotals(items);
 
   const handleCheckout = () => {
     closeCart();
@@ -128,11 +129,20 @@ export default function CartDrawer() {
         {/* Footer */}
         {items.length > 0 && (
           <div className="cart-footer">
-            <p className="cart-note">Taxes & charges may apply</p>
+            <div className="space-y-1 mb-2.5 text-xs text-stone-600">
+              <div className="flex items-center justify-between">
+                <span>Subtotal</span>
+                <span className="font-semibold text-stone-800">₹{subtotal.toFixed(2)}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span>GST ({GST_RATE_PERCENT}%)</span>
+                <span className="font-semibold text-stone-800">₹{taxAmount.toFixed(2)}</span>
+              </div>
+            </div>
             <div className="cart-footer-row">
               <div className="cart-subtotal">
-                <span>Subtotal:</span>
-                <span className="subtotal-amount"> ₹{totalAmount}</span>
+                <span>Total:</span>
+                <span className="subtotal-amount"> ₹{totalAmount.toFixed(2)}</span>
               </div>
               <button
                 id="checkout-btn"
