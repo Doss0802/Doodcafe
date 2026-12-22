@@ -67,8 +67,18 @@ const EventBooking = sequelize.define('EventBooking', {
     type: DataTypes.TEXT,
     allowNull: true,
   },
+  reminder10mSent: {
+    type: DataTypes.BOOLEAN,
+    allowNull: false,
+    defaultValue: false,
+  },
+  completedNotified: {
+    type: DataTypes.BOOLEAN,
+    allowNull: false,
+    defaultValue: false,
+  },
   status: {
-    type: DataTypes.ENUM('booked', 'cancelled'),
+    type: DataTypes.ENUM('booked', 'completed', 'cancelled'),
     defaultValue: 'booked',
     allowNull: false,
   },

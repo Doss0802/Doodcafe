@@ -46,6 +46,7 @@ const offerRoutes = require('./routes/offer.routes');
 const paymentRoutes = require('./routes/payment.routes');
 const pushRoutes = require('./routes/push.routes');
 const { initAdminSocket } = require('./admin/admin.socket');
+const { startEventScheduler, stopEventScheduler } = require('./services/eventScheduler');
 
 const app = express();
 const httpServer = http.createServer(app);
@@ -471,6 +472,7 @@ const startServer = async () => {
   try {
     await connectDB();
     await seedCategories();
+    startEventScheduler();
   } catch (err) {
     logger.error('Database connection error on boot:', err.message);
   }
@@ -483,6 +485,7 @@ if (process.env.NODE_ENV !== 'test') {
 // Graceful Shutdown Handler
 const gracefulShutdown = async (signal) => {
   logger.warn(`Received ${signal}. Initiating graceful shutdown...`);
+  stopEventScheduler();
   const forceTimeout = setTimeout(() => {
     logger.error('Could not close connections in time, forcing process exit.');
     process.exit(1);

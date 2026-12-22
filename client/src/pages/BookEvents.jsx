@@ -100,10 +100,21 @@ export default function BookEvents() {
       if (!updated?.id) return;
       setMyBookings((prev) => {
         const exists = prev.some((b) => b.id === updated.id);
-        return exists ? prev.map((b) => (b.id === updated.id ? updated : b)) : [updated, ...prev];
+        return exists ? prev.map((b) => (b.id === updated.id ? { ...b, ...updated } : b)) : [updated, ...prev];
       });
       fetchBookedSlots();
-      if (updated.status === 'cancelled') {
+      if (updated.alertType === 'reminder_10m') {
+        toast(updated.alertMessage || 'Your event slot ends in 10 minutes', {
+          icon: '⏰',
+          duration: 6000,
+        });
+      } else if (updated.alertType === 'completed' || updated.status === 'completed') {
+        toast.success(
+          updated.alertMessage ||
+            'Thank you for hosting your event at Dood Cafe! We hope you had a wonderful time.',
+          { duration: 6000 }
+        );
+      } else if (updated.status === 'cancelled') {
         const reasonSuffix = updated.cancellationReason ? `: ${updated.cancellationReason}` : '';
         toast.error(`Event "${updated.eventName}" cancelled${reasonSuffix}`, { duration: 6000 });
       }
@@ -457,10 +468,16 @@ export default function BookEvents() {
                         className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border shrink-0 ${
                           b.status === 'cancelled'
                             ? 'bg-rose-100 text-rose-800 border-rose-300'
-                            : 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                            : b.status === 'completed'
+                              ? 'bg-blue-100 text-blue-800 border-blue-300'
+                              : 'bg-emerald-100 text-emerald-800 border-emerald-300'
                         }`}
                       >
-                        {b.status === 'cancelled' ? 'Cancelled' : 'Booked'}
+                        {b.status === 'cancelled'
+                          ? 'Cancelled'
+                          : b.status === 'completed'
+                            ? 'Completed'
+                            : 'Booked'}
                       </span>
                     </div>
 

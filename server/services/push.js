@@ -350,6 +350,59 @@ const notifyAdminNewEventBooking = async (booking) => {
   }
 };
 
+/**
+ * Notify a logged-in customer 10 minutes before their event slot ends.
+ */
+const notifyCustomerEventReminder = async (booking) => {
+  if (!booking || !booking.userId) return;
+
+  try {
+    const eventLabel = booking.eventName || 'your event';
+    const payload = {
+      title: 'Dood Cafe — Event Reminder',
+      body: `Your event slot "${eventLabel}" ends in 10 minutes`,
+      icon: '/icon-192.png',
+      badge: '/badge-96.png',
+      tag: `event-${booking.id}-reminder-10m`,
+      data: {
+        url: '/book-events',
+      },
+      orderId: booking.id,
+      kind: 'event_reminder_10m',
+    };
+
+    await sendToUser(booking.userId, payload, null);
+  } catch (err) {
+    logger.warn(`[Push] notifyCustomerEventReminder failed: ${err.message}`);
+  }
+};
+
+/**
+ * Notify a logged-in customer when their event slot completes.
+ */
+const notifyCustomerEventCompleted = async (booking) => {
+  if (!booking || !booking.userId) return;
+
+  try {
+    const payload = {
+      title: 'Dood Cafe — Event Completed',
+      body: 'Thank you for hosting your event at Dood Cafe! We hope you had a wonderful time.',
+      icon: '/icon-192.png',
+      badge: '/badge-96.png',
+      tag: `event-${booking.id}-completed`,
+      data: {
+        url: '/book-events',
+      },
+      orderId: booking.id,
+      kind: 'event_completed',
+    };
+
+    await sendToUser(booking.userId, payload, null);
+  } catch (err) {
+    logger.warn(`[Push] notifyCustomerEventCompleted failed: ${err.message}`);
+  }
+};
+
 module.exports = {
   isPushEnabled: () => pushEnabled,
   getPublicKey: () => publicKey || null,
@@ -360,4 +413,6 @@ module.exports = {
   notifyCustomerOrderCompleted,
   notifyCustomerEventCancelled,
   notifyAdminNewEventBooking,
+  notifyCustomerEventReminder,
+  notifyCustomerEventCompleted,
 };

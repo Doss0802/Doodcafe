@@ -30,8 +30,11 @@ const connectDB = async () => {
     try {
       await sequelize.query('ALTER TABLE "events_bookings" ADD COLUMN IF NOT EXISTS "userId" UUID;');
       await sequelize.query('ALTER TABLE "events_bookings" ADD COLUMN IF NOT EXISTS "cancellationReason" TEXT;');
+      await sequelize.query('ALTER TABLE "events_bookings" ADD COLUMN IF NOT EXISTS "reminder10mSent" BOOLEAN NOT NULL DEFAULT false;');
+      await sequelize.query('ALTER TABLE "events_bookings" ADD COLUMN IF NOT EXISTS "completedNotified" BOOLEAN NOT NULL DEFAULT false;');
+      await sequelize.query('ALTER TYPE "enum_events_bookings_status" ADD VALUE IF NOT EXISTS \'completed\';');
     } catch (_) {
-      // events_bookings table may not exist yet on a fresh DB — sync() will create it below
+      // events_bookings table/enum may not exist yet on a fresh DB — sync() will create it below
     }
 
     // ── Step 2: Synchronize models (creates tables / columns that don't exist).

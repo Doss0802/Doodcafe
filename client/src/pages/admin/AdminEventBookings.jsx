@@ -108,6 +108,7 @@ export default function AdminEventBookings() {
   const displayed = filter === 'all' ? bookings : bookings.filter((b) => b.status === filter);
 
   const countBooked = bookings.filter((b) => b.status === 'booked').length;
+  const countCompleted = bookings.filter((b) => b.status === 'completed').length;
   const countCancelled = bookings.filter((b) => b.status === 'cancelled').length;
 
   return (
@@ -122,7 +123,7 @@ export default function AdminEventBookings() {
           <div>
             <h1 className="page-title" style={{ margin: 0 }}>Event Bookings</h1>
             <p className="adm-sub" style={{ marginTop: '0.25rem', color: '#888', fontSize: '0.875rem' }}>
-              {countBooked} upcoming · {countCancelled} cancelled
+              {countBooked} upcoming · {countCompleted} completed · {countCancelled} cancelled
             </p>
           </div>
           <button
@@ -141,6 +142,7 @@ export default function AdminEventBookings() {
           {[
             { key: 'all', label: `All (${bookings.length})` },
             { key: 'booked', label: `Booked (${countBooked})` },
+            { key: 'completed', label: `Completed (${countCompleted})` },
             { key: 'cancelled', label: `Cancelled (${countCancelled})` },
           ].map(({ key, label }) => (
             <button
@@ -218,8 +220,19 @@ export default function AdminEventBookings() {
                       </div>
                     </td>
                     <td>
-                      <span className={`ev-status-badge ev-status-badge--${b.status}`}>
-                        {b.status === 'booked' ? '✅ Booked' : '❌ Cancelled'}
+                      <span
+                        className={`ev-status-badge ev-status-badge--${b.status}`}
+                        style={
+                          b.status === 'completed'
+                            ? { background: '#EFF6FF', color: '#1D4ED8', borderColor: '#BFDBFE' }
+                            : undefined
+                        }
+                      >
+                        {b.status === 'booked'
+                          ? '✅ Booked'
+                          : b.status === 'completed'
+                            ? '🎉 Completed'
+                            : '❌ Cancelled'}
                       </span>
                     </td>
                     <td>
@@ -251,8 +264,19 @@ export default function AdminEventBookings() {
                 <div key={b.id} className={`ev-admin-mcard ${b.status === 'cancelled' ? 'ev-admin-mcard--cancelled' : ''}`}>
                   <div className="ev-admin-mcard-top">
                     <span className="ev-admin-mcard-event">{b.eventName}</span>
-                    <span className={`ev-status-badge ev-status-badge--${b.status}`}>
-                      {b.status === 'booked' ? '✅' : '❌'}
+                    <span
+                      className={`ev-status-badge ev-status-badge--${b.status}`}
+                      style={
+                        b.status === 'completed'
+                          ? { background: '#EFF6FF', color: '#1D4ED8', borderColor: '#BFDBFE' }
+                          : undefined
+                      }
+                    >
+                      {b.status === 'booked'
+                        ? '✅'
+                        : b.status === 'completed'
+                          ? '🎉 Completed'
+                          : '❌'}
                     </span>
                   </div>
                   <div className="ev-admin-mcard-row"><CalendarDays size={12} /> {formatDate(b.eventDate)}</div>
