@@ -37,6 +37,7 @@ import { printBillOrder } from '../../utils/printBill';
 import { usePushSubscription, rebindPushSubscriptionSilently } from '../../hooks/usePushSubscription';
 import { useAdminSoundAlerts } from '../../hooks/useAdminSoundAlerts';
 import { playBellSound } from '../../utils/soundNotification';
+import useAdminBadgeStore from '../../store/adminBadgeStore';
 import { AdminSoundBanner, AdminSoundStatusPill } from '../../components/AdminSoundBanner';
 import toast from 'react-hot-toast';
 
@@ -107,9 +108,10 @@ export default function StaffOrders() {
     kitchen: 0,
   });
 
-  // Silently ensure existing push subscription stays bound to staff role
+  // Silently ensure existing push subscription stays bound to staff role and clear admin unseen orders badge
   useEffect(() => {
     rebindPushSubscriptionSilently('staff');
+    useAdminBadgeStore.getState().resetUnseenOrders();
   }, []);
 
   const handleTabChange = (newTab) => {

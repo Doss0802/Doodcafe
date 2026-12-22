@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { Link } from 'react-router-dom';
 import { UploadCloud, X } from 'lucide-react';
 import axiosInstance from '../../api/axiosInstance';
+import AdminNavTabs from '../../components/AdminNavTabs';
 import { resolveImageUrl } from '../../utils/resolveImageUrl';
 import toast from 'react-hot-toast';
 
@@ -305,23 +305,7 @@ export default function AdminOffers() {
       <div className="container">
 
         {/* ── Admin Nav Tabs ── */}
-        <div className="bg-stone-200/70 rounded-2xl p-1.5 flex gap-2 mb-6 flex-wrap sm:flex-nowrap">
-          <Link to="/admin" className="clay-btn clay-light flex-1 min-h-[44px] py-2.5 px-4 font-bold text-sm flex items-center justify-center text-stone-600">
-            <span>Admin Panel</span>
-          </Link>
-          <Link to="/staff/orders" className="clay-btn clay-light flex-1 min-h-[44px] py-2.5 px-4 font-bold text-sm flex items-center justify-center text-stone-600">
-            <span>Staff Orders &amp; Live Delivery</span>
-          </Link>
-          <Link to="/admin/menu-management" className="clay-btn clay-light flex-1 min-h-[44px] py-2.5 px-4 font-bold text-sm flex items-center justify-center text-stone-600">
-            <span>Menu Management</span>
-          </Link>
-          <Link to="/admin/event-bookings" className="clay-btn clay-light flex-1 min-h-[44px] py-2.5 px-4 font-bold text-sm flex items-center justify-center text-stone-600">
-            <span>Event Bookings</span>
-          </Link>
-          <Link to="/admin/offers" className="clay-btn clay-gold clay-active flex-1 min-h-[44px] py-2.5 px-4 font-bold text-sm flex items-center justify-center text-stone-900">
-            <span>Offers</span>
-          </Link>
-        </div>
+        <AdminNavTabs active="offers" />
 
         {/* ── Header ── */}
         <div className="adm-header">

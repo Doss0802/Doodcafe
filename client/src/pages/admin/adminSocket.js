@@ -47,7 +47,12 @@ const tryRefreshExpiredSocketToken = async () => {
   }
 };
 
-export const connectAdminSocket = ({ onNewOrder, onStatusUpdate, onConnectChange } = {}) => {
+export const connectAdminSocket = ({
+  onNewOrder,
+  onStatusUpdate,
+  onNewEventBooking,
+  onConnectChange,
+} = {}) => {
   const SERVER_URL = getSocketServerUrl();
   ensureTokenRefreshBridge();
 
@@ -95,6 +100,10 @@ export const connectAdminSocket = ({ onNewOrder, onStatusUpdate, onConnectChange
     if (onStatusUpdate) onStatusUpdate(order);
   };
 
+  const handleNewEventBooking = (booking) => {
+    if (onNewEventBooking) onNewEventBooking(booking);
+  };
+
   socket.on('connect', handleConnect);
   socket.on('disconnect', handleDisconnect);
   socket.on('connect_error', handleConnectError);
@@ -106,6 +115,10 @@ export const connectAdminSocket = ({ onNewOrder, onStatusUpdate, onConnectChange
 
   if (onStatusUpdate) {
     socket.on('order-status-updated', handleStatusUpdate);
+  }
+
+  if (onNewEventBooking) {
+    socket.on('new-event-booking', handleNewEventBooking);
   }
 
   if (socket.connected) {
@@ -121,6 +134,7 @@ export const connectAdminSocket = ({ onNewOrder, onStatusUpdate, onConnectChange
     socket.off('newOrderNotification', handleNewOrder);
     socket.off('new-order', handleNewOrder);
     socket.off('order-status-updated', handleStatusUpdate);
+    socket.off('new-event-booking', handleNewEventBooking);
   };
 };
 

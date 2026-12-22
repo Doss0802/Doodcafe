@@ -10,8 +10,11 @@ import ServerWakeupLoader from './components/ServerWakeupLoader';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { PublicOnlyRoute } from './components/PublicOnlyRoute';
 import useAuthStore from './store/authStore';
+import useAdminBadgeStore from './store/adminBadgeStore';
 import { useOffersStore } from './hooks/useOffers';
 import axiosInstance from './api/axiosInstance';
+import { connectAdminSocket } from './pages/admin/adminSocket';
+import { notifyOrderEvent } from './utils/soundNotification';
 
 import Home from './pages/Home';
 import Menu from './pages/Menu';
@@ -72,6 +75,57 @@ function ConditionalFooter() {
   const location = useLocation();
   if ((location?.pathname || '').startsWith('/staff')) return null;
   return <Footer />;
+}
+
+function AdminGlobalAlertListener({ enabled }) {
+  const { isAuthenticated, user } = useAuthStore();
+  const location = useLocation();
+  const isAdminOrManager = isAuthenticated && ['admin', 'manager'].includes(user?.role);
+
+  useEffect(() => {
+    if (!isAdminOrManager) return;
+    const path = location?.pathname || '';
+    if (path === '/staff/orders') {
+      useAdminBadgeStore.getState().resetUnseenOrders();
+    } else if (path === '/admin/event-bookings') {
+      useAdminBadgeStore.getState().resetUnseenEventBookings();
+    }
+  }, [isAdminOrManager, location?.pathname]);
+
+  useEffect(() => {
+    if (!enabled || !isAdminOrManager) return undefined;
+
+    const cleanup = connectAdminSocket({
+      onNewOrder: (freshOrder) => {
+        if (!freshOrder) return;
+        if (freshOrder.paymentMode === 'upi' && freshOrder.paymentStatus !== 'paid') return;
+        if (window.location.pathname !== '/staff/orders') {
+          useAdminBadgeStore.getState().incrementUnseenOrders();
+        }
+      },
+      onNewEventBooking: (booking) => {
+        if (!booking) return;
+        if (window.location.pathname !== '/admin/event-bookings') {
+          useAdminBadgeStore.getState().incrementUnseenEventBookings();
+        }
+        const label = booking.eventName || 'New Event';
+        const by = booking.name ? ` · ${booking.name}` : '';
+        notifyOrderEvent({
+          orderId: booking.id || `${booking.eventDate}_${booking.startTime}`,
+          kind: 'new_event_booking',
+          message: `🎉 New Event Booking: ${label}${by}`,
+          playTwice: false,
+          showToast: true,
+        });
+      },
+    });
+
+    return () => {
+      if (typeof cleanup === 'function') cleanup();
+    };
+  }, [enabled, isAdminOrManager]);
+
+  return null;
 }
 
 function App() {
@@ -226,6 +280,7 @@ function App() {
   return (
     <BrowserRouter>
       <AuthRedirectListener enabled={bootReady} />
+      <AdminGlobalAlertListener enabled={bootReady} />
       <ServerWakeupLoader
         visible={showWakeupLoader}
         fading={wakeupFading}

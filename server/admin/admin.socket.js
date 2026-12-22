@@ -162,6 +162,14 @@ const emitEventBookingUpdated = (booking) => {
   ioInstance.of('/customer').to(`user:${booking.userId}`).emit('event-booking-updated', booking);
 };
 
+/**
+ * Emit newly created event booking to connected admin/manager/staff clients on root namespace.
+ */
+const emitNewEventBooking = (booking) => {
+  if (!ioInstance || !booking) return;
+  ioInstance.emit('new-event-booking', booking);
+};
+
 const getIo = () => ioInstance;
 
 module.exports = {
@@ -171,5 +179,6 @@ module.exports = {
   emitNewOffer,
   emitOffersUpdated,
   emitEventBookingUpdated,
+  emitNewEventBooking,
   getIo,
 };

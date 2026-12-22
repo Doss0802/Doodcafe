@@ -319,6 +319,37 @@ const notifyStaffOrderCancelled = async (order) => {
   }
 };
 
+/**
+ * Notify admin/manager when a new event booking is submitted.
+ */
+const notifyAdminNewEventBooking = async (booking) => {
+  if (!booking) return;
+
+  try {
+    const eventLabel = booking.eventName || 'Event';
+    const dateLabel = booking.eventDate || '';
+    const timeLabel =
+      booking.startTime && booking.endTime ? ` (${booking.startTime}–${booking.endTime})` : '';
+    const byLabel = booking.name ? ` by ${booking.name}` : '';
+    const payload = {
+      title: 'Dood Cafe — New Event Booking',
+      body: `${eventLabel} · ${dateLabel}${timeLabel}${byLabel}`,
+      icon: '/icon-192.png',
+      badge: '/badge-96.png',
+      tag: `event-${booking.id}-new`,
+      data: {
+        url: '/admin/event-bookings',
+      },
+      orderId: booking.id,
+      kind: 'new_event_booking',
+    };
+
+    await sendToRoles(['admin', 'manager'], payload);
+  } catch (err) {
+    logger.warn(`[Push] notifyAdminNewEventBooking failed: ${err.message}`);
+  }
+};
+
 module.exports = {
   isPushEnabled: () => pushEnabled,
   getPublicKey: () => publicKey || null,
@@ -328,4 +359,5 @@ module.exports = {
   notifyStaffOrderCancelled,
   notifyCustomerOrderCompleted,
   notifyCustomerEventCancelled,
+  notifyAdminNewEventBooking,
 };

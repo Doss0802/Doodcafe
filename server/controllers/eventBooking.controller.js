@@ -1,8 +1,8 @@
 const { Op } = require('sequelize');
 const EventBooking = require('../models/EventBooking');
 const ApiResponse = require('../utils/ApiResponse');
-const { notifyCustomerEventCancelled } = require('../services/push');
-const { emitEventBookingUpdated } = require('../admin/admin.socket');
+const { notifyCustomerEventCancelled, notifyAdminNewEventBooking } = require('../services/push');
+const { emitEventBookingUpdated, emitNewEventBooking } = require('../admin/admin.socket');
 
 /**
  * PUBLIC: GET /api/event-bookings/booked
@@ -87,10 +87,16 @@ const createEventBooking = async (req, res, next) => {
       status: 'booked',
     });
 
+    const plain = booking.toJSON();
+    try {
+      emitNewEventBooking(plain);
+      notifyAdminNewEventBooking(plain);
+    } catch (_) {}
+
     return ApiResponse.success(res, {
       statusCode: 201,
       message: 'Event booked successfully',
-      data: booking,
+      data: plain,
     });
   } catch (error) {
     next(error);
