@@ -3,7 +3,8 @@ import { io } from 'socket.io-client';
 import axiosInstance from '../api/axiosInstance';
 import useAuthStore from '../store/authStore';
 import { getSocketServerUrl } from './admin/adminSocket';
-import { rebindPushSubscriptionSilently } from '../hooks/usePushSubscription';
+import { usePushSubscription, rebindPushSubscriptionSilently } from '../hooks/usePushSubscription';
+import CustomerPushBanner from '../components/CustomerPushBanner';
 import toast from 'react-hot-toast';
 import { CalendarDays, Clock, User, Phone, Sparkles, CheckCircle, MessageSquare, AlertCircle } from 'lucide-react';
 
@@ -26,6 +27,13 @@ function fmt12(timeStr) {
 
 export default function BookEvents() {
   const { isAuthenticated, user } = useAuthStore();
+  const {
+    isSupported: isPushSupported,
+    isIosNonStandalone,
+    permission: pushPermission,
+    loading: pushLoading,
+    subscribe: subscribeCustomerPush,
+  } = usePushSubscription('customer');
   const today = new Date().toISOString().slice(0, 10);
 
   // Form state
@@ -206,6 +214,16 @@ export default function BookEvents() {
             Reserve the cafe for your special occasion — birthday parties, celebrations, corporate gatherings and more.
           </p>
         </div>
+
+        {isAuthenticated && (
+          <CustomerPushBanner
+            isSupported={isPushSupported}
+            isIosNonStandalone={isIosNonStandalone}
+            permission={pushPermission}
+            loading={pushLoading}
+            onSubscribe={() => subscribeCustomerPush('customer')}
+          />
+        )}
 
         <div className="ev-grid">
           {/* ── Form ── */}

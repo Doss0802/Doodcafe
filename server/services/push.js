@@ -290,12 +290,42 @@ const notifyCustomerEventCancelled = async (booking) => {
   }
 };
 
+/**
+ * Notify staff/admin when a customer cancels an active order.
+ */
+const notifyStaffOrderCancelled = async (order) => {
+  if (!order) return;
+
+  try {
+    const orderNum = order.billNumber || (order.orderNumber ? `ORD-${order.orderNumber}` : 'ORD');
+    const orderKey = order.id || order.orderNumber;
+    const payload = {
+      title: 'Order Cancelled',
+      body: `Order #${orderNum} was cancelled by customer`,
+      icon: '/icon-192.png',
+      badge: '/badge-96.png',
+      tag: `${orderKey}-cancelled`,
+      data: {
+        url: '/staff/orders',
+      },
+      orderId: orderKey,
+      orderType: (order.orderType || '').toLowerCase(),
+      kind: 'cancelled',
+    };
+
+    await sendToRoles(['admin', 'manager', 'staff'], payload);
+  } catch (err) {
+    logger.warn(`[Push] notifyStaffOrderCancelled failed: ${err.message}`);
+  }
+};
+
 module.exports = {
   isPushEnabled: () => pushEnabled,
   getPublicKey: () => publicKey || null,
   sendToRoles,
   sendToUser,
   notifyStaffNewOrder,
+  notifyStaffOrderCancelled,
   notifyCustomerOrderCompleted,
   notifyCustomerEventCancelled,
 };

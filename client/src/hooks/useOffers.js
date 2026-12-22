@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { io } from 'socket.io-client';
 import axiosInstance from '../api/axiosInstance';
 import { getSocketServerUrl } from '../pages/admin/adminSocket';
-import { playBellSound } from '../utils/soundNotification';
+import { playBellSound, onAudioUnlock } from '../utils/soundNotification';
 
 const SEEN_OFFERS_KEY = 'doodcafe_seen_offer_popups';
 
@@ -68,7 +68,16 @@ export const useOffersStore = create((set, get) => ({
     if (!hasSeenOfferPopup(offer.id)) {
       markOfferPopupSeen(offer.id);
       set({ popupOffer: offer });
-      playBellSound(1).catch(() => {});
+      playBellSound(1)
+        .then((played) => {
+          if (!played) {
+            const unsub = onAudioUnlock(() => {
+              unsub();
+              playBellSound(1).catch(() => {});
+            });
+          }
+        })
+        .catch(() => {});
     }
   },
 

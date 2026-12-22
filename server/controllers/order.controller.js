@@ -5,8 +5,8 @@ const Order = require('../models/Order');
 const MenuItem = require('../models/MenuItem');
 const Category = require('../models/Category');
 const ApiResponse = require('../utils/ApiResponse');
-const { emitNewOrder } = require('../admin/admin.socket');
-const { notifyStaffNewOrder } = require('../services/push');
+const { emitNewOrder, emitOrderStatusUpdate } = require('../admin/admin.socket');
+const { notifyStaffNewOrder, notifyStaffOrderCancelled } = require('../services/push');
 
 // @desc   Place a new order with stock & availability validation
 // @route  POST /api/v1/orders
@@ -315,10 +315,18 @@ const cancelOrder = async (req, res, next) => {
     order.status = 'cancelled';
     await order.save();
 
+    const plain = order.toJSON();
+    try {
+      emitOrderStatusUpdate(plain);
+      notifyStaffOrderCancelled(plain);
+    } catch (_) {
+      // Socket / push notification error is non-fatal
+    }
+
     return ApiResponse.success(res, {
       statusCode: 200,
       message: 'Order cancelled successfully',
-      data: order.toJSON(),
+      data: plain,
     });
   } catch (error) {
     next(error);

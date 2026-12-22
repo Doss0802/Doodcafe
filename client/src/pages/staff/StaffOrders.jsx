@@ -36,6 +36,7 @@ import StaffCustomerModal from './components/StaffCustomerModal';
 import { printBillOrder } from '../../utils/printBill';
 import { usePushSubscription, rebindPushSubscriptionSilently } from '../../hooks/usePushSubscription';
 import { useAdminSoundAlerts } from '../../hooks/useAdminSoundAlerts';
+import { playBellSound } from '../../utils/soundNotification';
 import { AdminSoundBanner, AdminSoundStatusPill } from '../../components/AdminSoundBanner';
 import toast from 'react-hot-toast';
 
@@ -175,6 +176,7 @@ export default function StaffOrders() {
 
   const searchInputRef = useRef(null);
   const refetchLiveOrdersRef = useRef(null);
+  const cancelledAlertedRef = useRef(new Set());
 
   // ─── Fetch Takeaway Orders ───
   const fetchOrders = useCallback(async (isSilent = false) => {
@@ -285,6 +287,21 @@ export default function StaffOrders() {
           setTakeawayOrders((prev) =>
             prev.map((o) => ((o.id || o._id) === updatedId ? { ...o, ...updatedPayload } : o))
           );
+
+          if (
+            updatedPayload.status === 'cancelled' &&
+            !cancelledAlertedRef.current.has(String(updatedId))
+          ) {
+            cancelledAlertedRef.current.add(String(updatedId));
+            const orderNum =
+              updatedPayload.billNumber ||
+              (updatedPayload.orderNumber ? `ORD-${updatedPayload.orderNumber}` : String(updatedId).slice(-5));
+            playBellSound(1).catch(() => {});
+            toast.error(`Order #${orderNum} was cancelled by customer`, {
+              icon: '⚠️',
+              duration: 6000,
+            });
+          }
         }
       }
       fetchOrders(true);

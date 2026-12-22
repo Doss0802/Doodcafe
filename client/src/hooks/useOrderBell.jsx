@@ -77,6 +77,7 @@ export function useOrderBell(ordersInput, options = {}) {
     () => !isAudioUnlocked() || isAudioBlocked()
   );
   const currentUserId = useAuthStore((s) => s.user?.id || s.user?._id || null);
+  const accessToken = useAuthStore((s) => s.accessToken || null);
   const initialCompletedIdsRef = useRef(new Set());
   const seenOrderKeysRef = useRef(new Set());
   const initialSeenRef = useRef(false);
@@ -283,7 +284,8 @@ export function useOrderBell(ordersInput, options = {}) {
   // Real-time customer Socket.io listener (/customer namespace) with dynamic JWT auth & refresh
   useEffect(() => {
     const initialToken =
-      typeof localStorage !== 'undefined' ? localStorage.getItem('accessToken') : null;
+      accessToken ||
+      (typeof localStorage !== 'undefined' ? localStorage.getItem('accessToken') : null);
     if (!initialToken) return;
 
     const socket = io(`${getSocketServerUrl()}/customer`, {
@@ -379,7 +381,7 @@ export function useOrderBell(ordersInput, options = {}) {
       window.removeEventListener('doodcafe:token-refreshed', handleTokenRefreshed);
       socket.disconnect();
     };
-  }, [orderId, currentUserId, triggerOrderNotification]);
+  }, [orderId, currentUserId, accessToken, triggerOrderNotification]);
 
   // Convenience component renderer for the sound banner
   const BannerComponent = useCallback(() => {
