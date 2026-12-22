@@ -32,13 +32,21 @@ const getStaffOrders = async (req, res, next) => {
     const where = {
       orderType: resolvedType,
     };
+    where[Op.and] = [];
 
-    // Filter by today in Asia/Kolkata by default unless allDates=true is explicitly requested
+    // Filter by today in Asia/Kolkata OR active orders (<24h old) unless allDates=true is explicitly requested
     if (allDates !== 'true') {
       const { startOfDay, endOfDay } = getKolkataDayBounds();
-      where.createdAt = {
-        [Op.between]: [startOfDay, endOfDay],
-      };
+      const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+      where[Op.and].push({
+        [Op.or]: [
+          { createdAt: { [Op.between]: [startOfDay, endOfDay] } },
+          {
+            status: { [Op.in]: ['pending', 'confirmed', 'preparing', 'ready'] },
+            createdAt: { [Op.gte]: twentyFourHoursAgo },
+          },
+        ],
+      });
     }
 
     // Status filter for takeaway
@@ -104,6 +112,7 @@ const getStaffOrders = async (req, res, next) => {
           customerPhone,
           locationDetails: plain.customer_location || plain.deliveryAddress || 'Dood Cafe Counter',
           items: Array.isArray(plain.items) ? plain.items : [],
+          specialInstructions: plain.specialInstructions || '',
           totalAmount: plain.totalAmount,
           paymentMode: plain.paymentMode,
           paymentStatus: plain.paymentStatus || (plain.paymentMode === 'cash' ? 'cod' : 'paid'),
@@ -124,6 +133,7 @@ const getStaffOrders = async (req, res, next) => {
           deliveryAddress: plain.deliveryAddress || null,
           customer_location: plain.customer_location || null,
           items: Array.isArray(plain.items) ? plain.items : [],
+          specialInstructions: plain.specialInstructions || '',
           totalAmount: plain.totalAmount,
           paymentMode: plain.paymentMode,
           paymentStatus: plain.paymentStatus || (plain.paymentMode === 'cash' ? 'cod' : 'paid'),
@@ -219,6 +229,7 @@ const lookupTakeawayOrder = async (req, res, next) => {
       customerPhone,
       locationDetails: plain.customer_location || plain.deliveryAddress || 'Dood Cafe Counter',
       items: Array.isArray(plain.items) ? plain.items : [],
+      specialInstructions: plain.specialInstructions || '',
       totalAmount: plain.totalAmount,
       paymentMode: plain.paymentMode,
       paymentStatus: plain.paymentStatus || (plain.paymentMode === 'cash' ? 'cod' : 'paid'),

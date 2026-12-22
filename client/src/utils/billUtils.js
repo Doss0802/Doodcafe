@@ -226,6 +226,8 @@ export function buildBillData(order = {}, config = BILL_CONFIG) {
         )
       : '';
 
+  const specialInstructions = String(order?.specialInstructions || '').trim();
+
   return {
     config: mergedConfig,
     paperWidth,
@@ -237,6 +239,7 @@ export function buildBillData(order = {}, config = BILL_CONFIG) {
     customerName,
     customerPhone,
     deliveryAddress: rawAddress,
+    specialInstructions,
     items,
     itemCount,
     subtotal,
@@ -338,6 +341,9 @@ export function buildWhatsAppBillText(order = {}, config = BILL_CONFIG) {
   }
   if (b.deliveryAddress) {
     lines.push(`Address: ${b.deliveryAddress}`);
+  }
+  if (b.specialInstructions) {
+    lines.push(`Note: ${b.specialInstructions}`);
   }
 
   lines.push(dashLine);

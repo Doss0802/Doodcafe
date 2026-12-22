@@ -14,8 +14,9 @@ import {
   getPaymentLabel,
   resolveOrderType,
   isVisibleStaffOrder,
-  isOrderTodayIST,
+  isOrderVisibleNow,
 } from './staffOrderStatus';
+import OrderInstructionsBox from './OrderInstructionsBox';
 import { printBillOrder } from '../../../utils/printBill';
 
 const STATUS_TABS = [
@@ -95,7 +96,7 @@ export default function OrderMonitor({
         (ord) =>
           resolveOrderType(ord) === orderType &&
           isVisibleStaffOrder(ord) &&
-          isOrderTodayIST(ord)
+          isOrderVisibleNow(ord)
       )
       .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
   }, [orders, orderType]);
@@ -342,6 +343,8 @@ export default function OrderMonitor({
                     ))}
                   </div>
 
+                  <OrderInstructionsBox instructions={ord.specialInstructions} />
+
                   {/* Total & Print Bill */}
                   <div className="pt-2.5 border-t border-stone-100 flex items-center justify-between gap-3">
                     <div>
@@ -441,6 +444,7 @@ export default function OrderMonitor({
                             </span>
                           ))}
                         </div>
+                        <OrderInstructionsBox instructions={ord.specialInstructions} className="mt-1.5 max-w-xs" />
                       </td>
 
                       <td className="py-3 px-3 font-mono font-bold text-stone-900 text-sm whitespace-nowrap">

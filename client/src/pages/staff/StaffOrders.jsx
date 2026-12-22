@@ -25,11 +25,12 @@ import {
   getStatusMeta,
   resolveOrderType,
   isVisibleStaffOrder,
-  isOrderTodayIST,
+  isOrderVisibleNow,
   isActiveOrderStatus,
 } from './components/staffOrderStatus';
 import LiveKitchen from './components/StaffLiveKitchen';
 import OrderMonitor from './components/OrderMonitor';
+import OrderInstructionsBox from './components/OrderInstructionsBox';
 import StaffCustomerModal from './components/StaffCustomerModal';
 import { printBillOrder } from '../../utils/printBill';
 import { usePushSubscription, rebindPushSubscriptionSilently } from '../../hooks/usePushSubscription';
@@ -421,7 +422,7 @@ export default function StaffOrders() {
       (ord) =>
         resolveOrderType(ord) === 'takeaway' &&
         isVisibleStaffOrder(ord) &&
-        isOrderTodayIST(ord)
+        isOrderVisibleNow(ord)
     )
     .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
 
@@ -431,13 +432,13 @@ export default function StaffOrders() {
     return true;
   });
 
-  // ─── Derive Dine-in Orders from liveOrders (strictly dine-in, today IST, excluding unpaid UPI) ───
+  // ─── Derive Dine-in Orders from liveOrders (strictly dine-in, today IST or active <24h, excluding unpaid UPI) ───
   const rawDineInOrders = liveOrders
     .filter(
       (ord) =>
         resolveOrderType(ord) === 'dine-in' &&
         isVisibleStaffOrder(ord) &&
-        isOrderTodayIST(ord)
+        isOrderVisibleNow(ord)
     )
     .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
 
@@ -469,13 +470,13 @@ export default function StaffOrders() {
     }
   };
 
-  // Strict delivery feed (only delivery, today IST, excluding unpaid UPI, newest first)
+  // Strict delivery feed (only delivery, today IST or active <24h, excluding unpaid UPI, newest first)
   const deliveryOrders = liveOrders
     .filter(
       (ord) =>
         resolveOrderType(ord) === 'delivery' &&
         isVisibleStaffOrder(ord) &&
-        isOrderTodayIST(ord)
+        isOrderVisibleNow(ord)
     )
     .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
 
@@ -1207,6 +1208,7 @@ function TakeawayOrderCard({
               </div>
             ))}
           </div>
+          <OrderInstructionsBox instructions={order.specialInstructions} className="mt-2.5" />
         </div>
       </div>
 
@@ -1417,6 +1419,7 @@ function DineInOrderCard({ order, onStatusChange, actionLoadingId, onMarkPaid, a
               </div>
             ))}
           </div>
+          <OrderInstructionsBox instructions={order.specialInstructions} className="mt-2.5" />
         </div>
       </div>
 

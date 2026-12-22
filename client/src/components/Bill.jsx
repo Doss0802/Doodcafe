@@ -112,6 +112,11 @@ export default function Bill({ order, config = BILL_CONFIG, className = '', inne
             Address: {bill.deliveryAddress}
           </div>
         )}
+        {bill.specialInstructions && (
+          <div className="bill-meta-sub bill-meta-addr">
+            Note: {bill.specialInstructions}
+          </div>
+        )}
       </div>
 
       <div className="bill-sep bill-sep-dash" aria-hidden="true" />

@@ -1,13 +1,14 @@
 import { useState } from 'react';
-import { ChefHat, Clock, CheckCircle2, Flame, ArrowRight, Printer } from 'lucide-react';
+import { ChefHat, Clock, CheckCircle2, ArrowRight, Printer } from 'lucide-react';
 import {
   STATUS_CONFIG,
   getStatusMeta,
   resolveOrderType,
   isVisibleStaffOrder,
-  isOrderTodayIST,
+  isOrderVisibleNow,
   isActiveOrderStatus,
 } from './staffOrderStatus';
+import OrderInstructionsBox from './OrderInstructionsBox';
 import { printBillOrder } from '../../../utils/printBill';
 
 export default function StaffLiveKitchen({
@@ -24,7 +25,7 @@ export default function StaffLiveKitchen({
     (ord) =>
       resolveOrderType(ord) === 'delivery' &&
       isVisibleStaffOrder(ord) &&
-      isOrderTodayIST(ord)
+      isOrderVisibleNow(ord)
   );
 
   // Filter orders relevant to kitchen status pill
@@ -179,12 +180,7 @@ export default function StaffLiveKitchen({
                   </div>
 
                   {/* Special Kitchen Instructions */}
-                  {ord.specialInstructions && (
-                    <div className="mb-3 px-3 py-1.5 bg-amber-50/80 border border-amber-200/80 rounded-xl text-xs text-amber-900 font-medium flex items-center gap-1.5">
-                      <Flame size={13} className="text-amber-600 flex-shrink-0" />
-                      <span>{ord.specialInstructions}</span>
-                    </div>
-                  )}
+                  <OrderInstructionsBox instructions={ord.specialInstructions} className="mb-3" />
                 </div>
 
                 {/* Footer Action */}

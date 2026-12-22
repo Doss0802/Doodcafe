@@ -68,6 +68,12 @@ function AuthRedirectListener({ enabled }) {
   return null;
 }
 
+function ConditionalFooter() {
+  const location = useLocation();
+  if ((location?.pathname || '').startsWith('/staff')) return null;
+  return <Footer />;
+}
+
 function App() {
   const [showWakeupLoader, setShowWakeupLoader] = useState(true);
   const [wakeupFading, setWakeupFading] = useState(false);
@@ -267,7 +273,7 @@ function App() {
           </div>
           <ContactWidget />
           <NewOfferPopup />
-          <Footer />
+          <ConditionalFooter />
         </div>
       )}
       <Toaster

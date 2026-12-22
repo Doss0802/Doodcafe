@@ -25,7 +25,7 @@ export const STATUS_CONFIG = {
     bg: '#EFF6FF',
     badge: 'bg-blue-50 text-blue-700 border-blue-200',
     next: 'ready',
-    nextLabel: 'Mark Ready',
+    nextLabel: 'Food Ready',
   },
   ready: {
     label: 'Ready for Pickup',
@@ -138,11 +138,21 @@ export const isVisibleStaffOrder = (ord) => {
   return true;
 };
 
-export const isOrderTodayIST = (ord) => {
+export const isOrderTodayIST = (ord, now = Date.now()) => {
   if (!ord?.createdAt) return false;
   const d = new Date(ord.createdAt);
   if (Number.isNaN(d.getTime())) return false;
-  return istDateFormatter.format(d) === istDateFormatter.format(new Date());
+  return istDateFormatter.format(d) === istDateFormatter.format(new Date(now));
+};
+
+const ACTIVE_ORDER_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+export const isOrderVisibleNow = (order, now = Date.now()) => {
+  if (!order) return false;
+  if (isOrderTodayIST(order, now)) return true;
+  if (!isActiveOrderStatus(order.status)) return false;
+  const createdMs = Date.parse(order.createdAt);
+  return Number.isFinite(createdMs) && now - createdMs < ACTIVE_ORDER_MAX_AGE_MS;
 };
 
 
