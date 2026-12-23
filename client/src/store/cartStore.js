@@ -118,17 +118,55 @@ const useCartStore = create(
           set({ activeOffer: null });
           return;
         }
+        const pct = offer.discountPercent != null && Number.isFinite(Number(offer.discountPercent))
+          ? Number(offer.discountPercent)
+          : null;
+        const minAmt = offer.minOrderAmount != null && Number.isFinite(Number(offer.minOrderAmount))
+          ? Number(offer.minOrderAmount)
+          : null;
         set({
           activeOffer: {
             id: offer.id,
             title: offer.title || '',
             offerType: offer.offerType || 'dine-in',
-            discountPercent: offer.discountPercent != null ? Number(offer.discountPercent) : null,
-            minOrderAmount: offer.minOrderAmount != null ? Number(offer.minOrderAmount) : null,
+            discountPercent: pct,
+            minOrderAmount: minAmt,
           },
           offerDismissed: false,
           orderType: syncOrderType ? (offer.offerType || get().orderType) : get().orderType,
         });
+      },
+
+      syncActiveOffer: (liveOffers = [], hasFetched = false) => {
+        const curr = get().activeOffer;
+        if (!curr || !Array.isArray(liveOffers)) return;
+        const fresh = liveOffers.find((o) => o.id === curr.id);
+        if (!fresh) {
+          if (hasFetched) set({ activeOffer: null });
+          return;
+        }
+        const nextPct = fresh.discountPercent != null && Number.isFinite(Number(fresh.discountPercent))
+          ? Number(fresh.discountPercent)
+          : null;
+        const nextMin = fresh.minOrderAmount != null && Number.isFinite(Number(fresh.minOrderAmount))
+          ? Number(fresh.minOrderAmount)
+          : null;
+        if (
+          curr.title !== fresh.title ||
+          curr.offerType !== fresh.offerType ||
+          curr.discountPercent !== nextPct ||
+          curr.minOrderAmount !== nextMin
+        ) {
+          set({
+            activeOffer: {
+              id: fresh.id,
+              title: fresh.title || '',
+              offerType: fresh.offerType || 'dine-in',
+              discountPercent: nextPct,
+              minOrderAmount: nextMin,
+            },
+          });
+        }
       },
 
       clearActiveOffer: () => set({ activeOffer: null, offerDismissed: true }),

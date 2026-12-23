@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { CreditCard, MessageSquare, CheckCircle, Package, MapPin, Navigation, ExternalLink, User, Utensils } from 'lucide-react';
 import useCartStore from '../store/cartStore';
 import useAuthStore from '../store/authStore';
+import { useOffersStore } from '../hooks/useOffers';
 import axiosInstance from '../api/axiosInstance';
 import OrderPlacedConfirmation from '../components/OrderPlacedConfirmation';
 import toast from 'react-hot-toast';
@@ -37,9 +38,15 @@ export default function Checkout() {
     specialInstructions, setSpecialInstructions,
     setOrderType,
     activeOffer,
+    setActiveOffer,
+    syncActiveOffer,
     clearActiveOffer,
     clearCart,
   } = useCartStore();
+  const liveOffers = useOffersStore((s) => s.offers);
+  const offersLoading = useOffersStore((s) => s.loading);
+  const lastFetched = useOffersStore((s) => s.lastFetched);
+  const fetchOffers = useOffersStore((s) => s.fetchOffers);
   const user = useAuthStore((s) => s.user);
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -266,7 +273,18 @@ export default function Checkout() {
     }
   }, [items.length, searchParams, navigate, showConfirmationModal]);
 
+  useEffect(() => {
+    if ((liveOffers || []).length === 0 && !offersLoading && !lastFetched) {
+      fetchOffers();
+    }
+  }, [liveOffers, offersLoading, lastFetched, fetchOffers]);
+
+  useEffect(() => {
+    syncActiveOffer(liveOffers, Boolean(lastFetched));
+  }, [liveOffers, lastFetched, syncActiveOffer]);
+
   const displayItems = items;
+  const matchingLiveOffers = (liveOffers || []).filter((o) => o.offerType === selectedOrderType);
   const matchingOffer = activeOffer && activeOffer.offerType === selectedOrderType ? activeOffer : null;
   const {
     menuSubtotal,
@@ -275,8 +293,6 @@ export default function Checkout() {
     subtotal,
     taxAmount,
     totalAmount,
-    isOfferEligible,
-    amountShortForOffer,
   } = computeTotals(displayItems, matchingOffer);
 
   // ── Geolocation & Reverse Geocoding Auto-Fill ──────────────────────────────
@@ -952,31 +968,64 @@ export default function Checkout() {
               ))}
             </div>
             <div className="summary-divider" />
+            {matchingLiveOffers.length > 0 && (
+              <div className="mb-3 space-y-1.5">
+                <label htmlFor="checkout-offer-select" className="block text-[11px] font-extrabold uppercase tracking-wider text-stone-500">
+                  Apply Offer
+                </label>
+                <div className="flex items-center gap-2">
+                  <select
+                    id="checkout-offer-select"
+                    value={matchingOffer ? matchingOffer.id : ''}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (!val) {
+                        clearActiveOffer();
+                      } else {
+                        const chosen = matchingLiveOffers.find((o) => o.id === val);
+                        if (chosen) setActiveOffer(chosen);
+                      }
+                    }}
+                    className="flex-1 min-w-0 min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold bg-stone-50 border border-stone-300 text-stone-900 focus:outline-none focus:ring-2 focus:ring-amber-400"
+                  >
+                    <option value="">No Offer (Regular Menu Price)</option>
+                    {matchingLiveOffers.map((o) => (
+                      <option key={o.id} value={o.id}>
+                        {o.title} ({o.discountPercent}% OFF{o.minOrderAmount ? ` · Min ₹${Number(o.minOrderAmount)}` : ''})
+                      </option>
+                    ))}
+                  </select>
+                  {matchingOffer && (
+                    <button
+                      type="button"
+                      onClick={clearActiveOffer}
+                      className="px-2.5 py-1.5 min-h-[38px] rounded-xl text-xs font-bold text-stone-700 bg-stone-100 hover:bg-stone-200 border border-stone-300 transition shrink-0 cursor-pointer"
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
             <div className="summary-subtotals">
               <div className="summary-subtotal-row">
                 <span>Items</span>
                 <span>{displayItems.reduce((s, i) => s + i.quantity, 0)}</span>
               </div>
-              {matchingOffer && (
+              {matchingOffer && discountAmount > 0 && (
                 <>
                   <div className="summary-subtotal-row">
                     <span>Menu Bill</span>
                     <span className="line-through text-stone-400">₹{menuSubtotal.toFixed(2)}</span>
                   </div>
-                  {isOfferEligible ? (
-                    <div className="summary-subtotal-row text-emerald-700 font-bold">
-                      <span>Offer Discount (-{discountPercent}%)</span>
-                      <span>-₹{discountAmount.toFixed(2)}</span>
-                    </div>
-                  ) : (
-                    <div className="text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 my-1">
-                      Add ₹{amountShortForOffer.toFixed(2)} more to unlock {matchingOffer.discountPercent}% OFF ({matchingOffer.title})
-                    </div>
-                  )}
+                  <div className="summary-subtotal-row text-emerald-700 font-semibold">
+                    <span>{matchingOffer.title} (-{discountPercent}%)</span>
+                    <span>-₹{discountAmount.toFixed(2)}</span>
+                  </div>
                 </>
               )}
               <div className="summary-subtotal-row">
-                <span>Subtotal</span>
+                <span>Sub Total</span>
                 <span>₹{subtotal.toFixed(2)}</span>
               </div>
               <div className="summary-subtotal-row">

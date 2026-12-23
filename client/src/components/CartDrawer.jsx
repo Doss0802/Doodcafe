@@ -24,8 +24,6 @@ export default function CartDrawer() {
     subtotal,
     taxAmount,
     totalAmount,
-    isOfferEligible,
-    amountShortForOffer,
   } = computeTotals(items, matchingOffer);
 
   const handleCheckout = () => {
@@ -146,26 +144,20 @@ export default function CartDrawer() {
         {items.length > 0 && (
           <div className="cart-footer">
             <div className="space-y-1 mb-2.5 text-xs text-stone-600">
-              {matchingOffer ? (
+              {matchingOffer && discountAmount > 0 && (
                 <>
                   <div className="flex items-center justify-between">
                     <span>Menu Bill</span>
                     <span className="line-through text-stone-400 font-medium">₹{menuSubtotal.toFixed(2)}</span>
                   </div>
-                  {isOfferEligible ? (
-                    <div className="flex items-center justify-between text-emerald-700 font-bold">
-                      <span>Offer Discount (-{discountPercent}%)</span>
-                      <span>-₹{discountAmount.toFixed(2)}</span>
-                    </div>
-                  ) : (
-                    <div className="text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1">
-                      Add ₹{amountShortForOffer.toFixed(2)} more to unlock {matchingOffer.discountPercent}% OFF
-                    </div>
-                  )}
+                  <div className="flex items-center justify-between text-emerald-700 font-semibold">
+                    <span>{matchingOffer.title} (-{discountPercent}%)</span>
+                    <span>-₹{discountAmount.toFixed(2)}</span>
+                  </div>
                 </>
-              ) : null}
+              )}
               <div className="flex items-center justify-between">
-                <span>Subtotal</span>
+                <span>Sub Total</span>
                 <span className="font-semibold text-stone-800">₹{subtotal.toFixed(2)}</span>
               </div>
               <div className="flex items-center justify-between">
