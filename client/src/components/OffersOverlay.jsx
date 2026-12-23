@@ -34,11 +34,11 @@ function SolidOfferCard({ offer, onOrderClick }) {
       <div className="space-y-3">
         {/* Badge Row */}
         <div className="flex items-center justify-between gap-2 flex-wrap">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold bg-amber-400/20 text-amber-300 border border-amber-400/40 uppercase tracking-wider">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold bg-[#F5EFE8] text-[#2C1E16] border border-[#E8DDD0] uppercase tracking-wider">
             {isDineIn ? '🍽 Dine-in Offer' : '🛵 Live Delivery Offer'}
           </span>
           {offer.discountPercent != null && (
-            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-extrabold bg-emerald-600/30 text-emerald-300 border border-emerald-400/50">
+            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#F5EFE8] text-[#2C1E16] border border-[#E8DDD0]">
               {offer.discountPercent}% OFF
             </span>
           )}
@@ -46,7 +46,7 @@ function SolidOfferCard({ offer, onOrderClick }) {
 
         {/* Banner Image or Clean Fallback */}
         {hasValidImage ? (
-          <div className="w-full rounded-xl overflow-hidden bg-[#12100E] border border-white/10 flex items-center justify-center p-2">
+          <div className="w-full rounded-xl overflow-hidden bg-[#F5EFE8] border border-[#E8DDD0] flex items-center justify-center p-2">
             <img
               src={resolvedSrc}
               alt={offer.title}
@@ -57,9 +57,9 @@ function SolidOfferCard({ offer, onOrderClick }) {
             />
           </div>
         ) : (
-          <div className="w-full min-h-[120px] rounded-xl bg-[#12100E] border border-amber-400/20 flex flex-col items-center justify-center text-center p-4">
-            <Gift size={28} className="text-amber-300 mb-1.5" />
-            <span className="text-[11px] uppercase tracking-wider text-amber-200 font-bold">
+          <div className="w-full min-h-[120px] rounded-xl bg-[#F5EFE8] border border-[#E8DDD0] flex flex-col items-center justify-center text-center p-4">
+            <Gift size={28} className="text-[#2C1E16] mb-1.5" />
+            <span className="text-[11px] uppercase tracking-wider text-[#6E5849] font-bold">
               {isDineIn ? 'Dine-in Special' : 'Live Delivery Special'}
             </span>
           </div>
@@ -71,7 +71,7 @@ function SolidOfferCard({ offer, onOrderClick }) {
             {offer.title}
           </h2>
           {offer.minOrderAmount != null && Number(offer.minOrderAmount) > 0 && (
-            <p className="text-xs font-semibold text-amber-200/90 mt-1 mb-0">
+            <p className="text-xs font-semibold text-[#6E5849] mt-1 mb-0">
               Valid on orders above ₹{Number(offer.minOrderAmount)}
             </p>
           )}
@@ -79,10 +79,10 @@ function SolidOfferCard({ offer, onOrderClick }) {
 
         {/* Valid Till */}
         {validTill && (
-          <div className="flex items-center gap-2 text-xs text-stone-200 bg-[#12100E] border border-amber-400/25 px-3 py-2 rounded-xl">
-            <Calendar size={14} className="text-amber-300 flex-shrink-0" />
+          <div className="flex items-center gap-2 text-xs text-[#6E5849] bg-[#F5EFE8] border border-[#E8DDD0] px-3 py-2 rounded-xl">
+            <Calendar size={14} className="text-[#2C1E16] flex-shrink-0" />
             <span>
-              Valid till: <strong className="text-amber-300 font-bold">{validTill} IST</strong>
+              Valid till: <strong className="text-[#2C1E16] font-bold">{validTill} IST</strong>
             </span>
           </div>
         )}
@@ -92,7 +92,7 @@ function SolidOfferCard({ offer, onOrderClick }) {
       <button
         type="button"
         onClick={() => onOrderClick(offer)}
-        className="clay-btn clay-gold w-full min-h-[46px] py-2.5 px-5 font-extrabold text-sm sm:text-base flex items-center justify-center gap-2 rounded-xl text-stone-950 shadow-lg cursor-pointer"
+        className="w-full min-h-[46px] py-2.5 px-5 font-extrabold text-sm sm:text-base flex items-center justify-center gap-2 rounded-xl bg-[#2C1E16] hover:bg-[#432E22] text-white transition-colors shadow-sm cursor-pointer"
       >
         <span>{isDineIn ? 'Offer Zone' : 'Order Delivery'}</span>
         <ArrowRight size={17} />
@@ -207,9 +207,9 @@ export default function OffersOverlay({ isOpen, onClose, offers = [], triggerRef
       aria-modal="true"
       aria-label="Offers"
     >
-      <div className="offers-glass-panel relative w-full max-h-[92vh] sm:max-h-[90vh] sm:max-w-4xl flex flex-col overflow-hidden text-stone-100">
+      <div className="offers-glass-panel relative w-full max-h-[92vh] sm:max-h-[90vh] sm:max-w-4xl flex flex-col overflow-hidden text-[#2C1E16]">
         {/* ── Header ── */}
-        <div className="flex items-center justify-between px-5 sm:px-7 py-4 border-b border-amber-400/20 flex-shrink-0">
+        <div className="flex items-center justify-between px-5 sm:px-7 py-4 border-b border-[#E8DDD0] flex-shrink-0">
           <h1 className="offers-glass-title text-2xl sm:text-3xl font-black m-0 leading-tight">
             Offers
           </h1>
@@ -228,9 +228,9 @@ export default function OffersOverlay({ isOpen, onClose, offers = [], triggerRef
         {/* ── Responsive Single/Two-Column Grid ── */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-6">
           {offers.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-16 text-center text-stone-200">
-              <p className="text-base font-semibold">No offers currently active.</p>
-              <p className="text-xs text-stone-400 mt-1">Check back soon for fresh deals!</p>
+            <div className="flex flex-col items-center justify-center py-16 text-center text-[#6E5849]">
+              <p className="text-base font-semibold text-[#2C1E16]">No offers currently active.</p>
+              <p className="text-xs text-[#6E5849] mt-1">Check back soon for fresh deals!</p>
             </div>
           ) : offers.length === 1 ? (
             <div className="max-w-md mx-auto">
