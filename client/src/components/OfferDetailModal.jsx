@@ -50,7 +50,7 @@ export default function OfferDetailModal({ offer, onClose }) {
 
   const isDineIn = offer.offerType === 'dine-in';
   const menuLink = isDineIn ? '/menu?type=dinein' : '/menu?type=delivery';
-  const actionLabel = isDineIn ? 'Order Dine-in' : 'Order Live Delivery';
+  const actionLabel = isDineIn ? 'Offer Zone' : 'Order Live Delivery';
   const validTill = formatIST(offer.endAt);
 
   const rawUrl = offer.imageUrl;
@@ -90,7 +90,7 @@ export default function OfferDetailModal({ offer, onClose }) {
 
           {/* Large Image or Glass Fallback */}
           {hasValidImage ? (
-            <div className="w-full rounded-2xl overflow-hidden p-2 flex items-center justify-center border border-white/20 bg-black/10">
+            <div className="w-full rounded-2xl overflow-hidden p-2 flex items-center justify-center border border-white/20">
               <img
                 src={resolvedSrc}
                 alt={offer.title}
@@ -101,7 +101,7 @@ export default function OfferDetailModal({ offer, onClose }) {
               />
             </div>
           ) : (
-            <div className="w-full aspect-[16/9] min-h-[160px] flex flex-col items-center justify-center text-center p-6 border border-white/20 rounded-2xl bg-black/10">
+            <div className="w-full aspect-[16/9] min-h-[160px] flex flex-col items-center justify-center text-center p-6 border border-white/20 rounded-2xl">
               <Gift size={32} className="text-amber-300 mb-2 drop-shadow-md" />
               <span className="text-xs uppercase tracking-wider text-amber-200 font-extrabold offers-glass-text-shadow">Special Offer</span>
             </div>

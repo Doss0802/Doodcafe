@@ -13,7 +13,7 @@ export default function OffersPage() {
   const title = isDineIn ? 'Dine-in Offers' : 'Live Delivery Offers';
   const apiType = isDineIn ? 'dine-in' : 'delivery';
   const menuLink = isDineIn ? '/menu?type=dinein' : '/menu?type=delivery';
-  const menuLabel = isDineIn ? 'Order Dine-in' : 'Order Live Delivery';
+  const menuLabel = isDineIn ? 'Offer Zone' : 'Order Live Delivery';
 
   const { offers, loading, error } = useOffers();
   const [selectedOffer, setSelectedOffer] = useState(null);

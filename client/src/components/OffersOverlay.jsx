@@ -133,7 +133,7 @@ export default function OffersOverlay({ isOpen, onClose, offers = [], triggerRef
     <>
       {createPortal(
         <div
-          className="offers-glass-backdrop animate-fade-in"
+          className={`offers-glass-backdrop animate-fade-in ${selectedOffer ? 'invisible opacity-0 pointer-events-none' : ''}`}
           onClick={(e) => {
             if (e.target === e.currentTarget && !selectedOffer) {
               handleCloseList();
