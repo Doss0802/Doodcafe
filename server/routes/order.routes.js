@@ -70,6 +70,10 @@ const orderValidation = [
     .trim()
     .isLength({ max: 64 })
     .withMessage('Idempotency key cannot exceed 64 characters'),
+  body('offerId')
+    .optional({ nullable: true, checkFalsy: true })
+    .isUUID()
+    .withMessage('offerId must be a valid UUID'),
   body('coordinates')
     .optional()
     .isObject()

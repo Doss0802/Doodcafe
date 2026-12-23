@@ -64,6 +64,26 @@ const Order = sequelize.define('Order', {
       return rawValue !== null && rawValue !== undefined ? parseFloat(rawValue) : null;
     },
   },
+  offerId: {
+    type: DataTypes.UUID,
+    allowNull: true,
+  },
+  offerTitle: {
+    type: DataTypes.STRING(120),
+    allowNull: true,
+  },
+  discountPercent: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+  },
+  discountAmount: {
+    type: DataTypes.DECIMAL(10, 2),
+    allowNull: true,
+    get() {
+      const rawValue = this.getDataValue('discountAmount');
+      return rawValue !== null && rawValue !== undefined ? parseFloat(rawValue) : null;
+    },
+  },
   orderType: {
     type: DataTypes.ENUM('takeaway', 'delivery', 'dine-in'),
     defaultValue: 'takeaway',

@@ -211,8 +211,21 @@ const getOfferImage = async (req, res, next) => {
  */
 const createOffer = async (req, res, next) => {
   try {
-    const { title, description, offerType, startAt, endAt } = req.body;
+    const { title, description, offerType, startAt, endAt, discountPercent, minOrderAmount } = req.body;
     let imageUrl = req.body.imageUrl;
+
+    const parsedDiscount = parseInt(discountPercent, 10);
+    if (isNaN(parsedDiscount) || parsedDiscount < 10 || parsedDiscount > 100) {
+      return ApiResponse.error(res, {
+        statusCode: 400,
+        message: 'Discount percentage must be between 10% and 100%',
+      });
+    }
+
+    const parsedMinOrder =
+      minOrderAmount !== undefined && minOrderAmount !== null && String(minOrderAmount).trim() !== ''
+        ? parseFloat(Number(minOrderAmount).toFixed(2))
+        : null;
 
     const offerId = req.file?.targetId || crypto.randomUUID();
 
@@ -232,6 +245,8 @@ const createOffer = async (req, res, next) => {
       description: description ? description.trim() : null,
       imageUrl: imageUrl ? imageUrl.trim() : null,
       offerType,
+      discountPercent: parsedDiscount,
+      minOrderAmount: parsedMinOrder,
       startAt: startAt ? new Date(startAt) : null,
       endAt: endAt ? new Date(endAt) : null,
       isActive: true,
@@ -258,7 +273,7 @@ const createOffer = async (req, res, next) => {
         const targetRoute = responseOffer.offerType === 'dine-in' ? '/offers/dinein' : '/offers/delivery';
         sendToRoles(['customer'], {
           title: 'Dood Cafe — New Offer!',
-          body: responseOffer.title + (responseOffer.description ? ` · ${responseOffer.description.slice(0, 80)}` : ''),
+          body: `${responseOffer.title} · ${responseOffer.discountPercent}% OFF`,
           icon: '/cafe_logo.png',
           badge: '/cafe_logo.png',
           tag: `offer-${responseOffer.id}`,
@@ -312,7 +327,7 @@ const updateOffer = async (req, res, next) => {
       });
     }
 
-    const { title, description, offerType, startAt, endAt, isActive } = req.body;
+    const { title, description, offerType, startAt, endAt, isActive, discountPercent, minOrderAmount } = req.body;
 
     let newImageUrl = offer.imageUrl;
     const oldImageUrl = offer.imageUrl;
@@ -343,6 +358,14 @@ const updateOffer = async (req, res, next) => {
       description: description !== undefined ? (description ? description.trim() : null) : offer.description,
       imageUrl: newImageUrl,
       offerType: offerType !== undefined ? offerType : offer.offerType,
+      discountPercent:
+        discountPercent !== undefined && discountPercent !== null && String(discountPercent).trim() !== ''
+          ? parseInt(discountPercent, 10)
+          : offer.discountPercent,
+      minOrderAmount:
+        minOrderAmount !== undefined
+          ? (minOrderAmount !== null && String(minOrderAmount).trim() !== '' ? parseFloat(Number(minOrderAmount).toFixed(2)) : null)
+          : offer.minOrderAmount,
       startAt: startAt !== undefined ? (startAt ? new Date(startAt) : null) : offer.startAt,
       endAt: endAt !== undefined ? (endAt ? new Date(endAt) : null) : offer.endAt,
       isActive: isActive !== undefined ? isActive : offer.isActive,

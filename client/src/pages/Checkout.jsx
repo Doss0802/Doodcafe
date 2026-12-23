@@ -36,6 +36,8 @@ export default function Checkout() {
     items, setPaymentMode,
     specialInstructions, setSpecialInstructions,
     setOrderType,
+    activeOffer,
+    clearActiveOffer,
     clearCart,
   } = useCartStore();
   const user = useAuthStore((s) => s.user);
@@ -152,6 +154,10 @@ export default function Checkout() {
           timeStyle: 'short',
         }),
         items: (fullOrder?.items && fullOrder.items.length > 0 ? fullOrder.items : items),
+        offerId: fullOrder?.offerId ?? null,
+        offerTitle: fullOrder?.offerTitle ?? null,
+        discountPercent: fullOrder?.discountPercent ?? null,
+        discountAmount: fullOrder?.discountAmount ?? null,
         subtotal: fullOrder?.subtotal ?? statusData?.subtotal ?? subtotal,
         taxAmount: fullOrder?.taxAmount ?? statusData?.taxAmount ?? taxAmount,
         taxRate: fullOrder?.taxRate ?? statusData?.taxRate ?? GST_RATE_PERCENT,
@@ -261,7 +267,17 @@ export default function Checkout() {
   }, [items.length, searchParams, navigate, showConfirmationModal]);
 
   const displayItems = items;
-  const { subtotal, taxAmount, totalAmount } = computeTotals(displayItems);
+  const matchingOffer = activeOffer && activeOffer.offerType === selectedOrderType ? activeOffer : null;
+  const {
+    menuSubtotal,
+    discountAmount,
+    discountPercent,
+    subtotal,
+    taxAmount,
+    totalAmount,
+    isOfferEligible,
+    amountShortForOffer,
+  } = computeTotals(displayItems, matchingOffer);
 
   // ── Geolocation & Reverse Geocoding Auto-Fill ──────────────────────────────
   const handleFetchLiveLocation = () => {
@@ -410,6 +426,7 @@ export default function Checkout() {
         paymentMode: resolvedMode,
         specialInstructions,
         idempotencyKey,
+        offerId: matchingOffer?.id || null,
       };
 
       if (selectedOrderType === 'dine-in') {
@@ -505,6 +522,10 @@ export default function Checkout() {
           timeStyle: 'short',
         }),
         items: (createdOrder.items && createdOrder.items.length > 0 ? createdOrder.items : items),
+        offerId: createdOrder.offerId ?? null,
+        offerTitle: createdOrder.offerTitle ?? null,
+        discountPercent: createdOrder.discountPercent ?? null,
+        discountAmount: createdOrder.discountAmount ?? null,
         subtotal: createdOrder.subtotal ?? subtotal,
         taxAmount: createdOrder.taxAmount ?? taxAmount,
         taxRate: createdOrder.taxRate ?? GST_RATE_PERCENT,
@@ -628,6 +649,9 @@ export default function Checkout() {
                         setTypeLocked(true);
                         try { sessionStorage.setItem(SESSION_KEY, value); } catch (_) {}
                         setOrderType(value);
+                        if (activeOffer && activeOffer.offerType !== value) {
+                          clearActiveOffer();
+                        }
                       }}
                     >
                       {label}
@@ -933,6 +957,24 @@ export default function Checkout() {
                 <span>Items</span>
                 <span>{displayItems.reduce((s, i) => s + i.quantity, 0)}</span>
               </div>
+              {matchingOffer && (
+                <>
+                  <div className="summary-subtotal-row">
+                    <span>Menu Bill</span>
+                    <span className="line-through text-stone-400">₹{menuSubtotal.toFixed(2)}</span>
+                  </div>
+                  {isOfferEligible ? (
+                    <div className="summary-subtotal-row text-emerald-700 font-bold">
+                      <span>Offer Discount (-{discountPercent}%)</span>
+                      <span>-₹{discountAmount.toFixed(2)}</span>
+                    </div>
+                  ) : (
+                    <div className="text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 my-1">
+                      Add ₹{amountShortForOffer.toFixed(2)} more to unlock {matchingOffer.discountPercent}% OFF ({matchingOffer.title})
+                    </div>
+                  )}
+                </>
+              )}
               <div className="summary-subtotal-row">
                 <span>Subtotal</span>
                 <span>₹{subtotal.toFixed(2)}</span>

@@ -4,6 +4,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { X, ArrowRight, Calendar, Sparkles, Gift } from 'lucide-react';
 import useOffers from '../hooks/useOffers';
 import { resolveImageUrl } from '../utils/resolveImageUrl';
+import useCartStore from '../store/cartStore';
 
 function formatIST(isoStr) {
   if (!isoStr) return null;
@@ -108,6 +109,19 @@ export default function NewOfferPopup() {
             {popupOffer.title}
           </h2>
 
+          {popupOffer.discountPercent != null && (
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-500/25 text-emerald-200 border border-emerald-400/50">
+                {popupOffer.discountPercent}% OFF
+              </span>
+              {popupOffer.minOrderAmount != null && Number(popupOffer.minOrderAmount) > 0 && (
+                <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-amber-400/20 text-amber-200 border border-amber-400/40">
+                  Min Order ₹{Number(popupOffer.minOrderAmount)}
+                </span>
+              )}
+            </div>
+          )}
+
           {validTill && (
             <div className="flex items-center gap-2 text-xs text-stone-100 bg-black/25 border border-amber-400/35 px-3.5 py-2.5 rounded-xl offers-glass-text-shadow">
               <Calendar size={15} className="text-amber-300 flex-shrink-0" />
@@ -115,12 +129,6 @@ export default function NewOfferPopup() {
                 Valid till: <strong className="text-amber-300 font-bold">{validTill} IST</strong>
               </span>
             </div>
-          )}
-
-          {popupOffer.description && (
-            <p className="text-sm text-stone-100 leading-relaxed whitespace-pre-line bg-black/25 p-3.5 rounded-2xl border border-white/20 m-0 offers-glass-text-shadow">
-              {popupOffer.description}
-            </p>
           )}
         </div>
 
@@ -138,6 +146,7 @@ export default function NewOfferPopup() {
               try {
                 sessionStorage.setItem('doodcafe_order_type', isDineIn ? 'dine-in' : 'delivery');
               } catch (_) {}
+              useCartStore.getState().setActiveOffer(popupOffer);
               dismissOfferPopup();
             }}
             className="clay-btn clay-gold flex-1 min-h-[44px] py-2.5 px-4 font-extrabold text-sm flex items-center justify-center gap-1.5 rounded-2xl text-stone-950 shadow-lg"

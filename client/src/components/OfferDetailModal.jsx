@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { X, ArrowRight, Calendar, Gift } from 'lucide-react';
 import { resolveImageUrl } from '../utils/resolveImageUrl';
+import useCartStore from '../store/cartStore';
 
 /* ── Format endAt date/time in IST ───────────────────────────── */
 function formatIST(isoStr) {
@@ -114,6 +115,20 @@ export default function OfferDetailModal({ offer, onClose }) {
             </h2>
           </div>
 
+          {/* Offer Discount Highlight */}
+          {offer.discountPercent != null && (
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-500/25 text-emerald-200 border border-emerald-400/50">
+                {offer.discountPercent}% OFF
+              </span>
+              {offer.minOrderAmount != null && Number(offer.minOrderAmount) > 0 && (
+                <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-amber-400/20 text-amber-200 border border-amber-400/40">
+                  Min Order ₹{Number(offer.minOrderAmount)}
+                </span>
+              )}
+            </div>
+          )}
+
           {/* Validity Banner */}
           {validTill && (
             <div className="flex items-center gap-2 text-xs sm:text-sm text-stone-100 bg-black/25 border border-amber-400/35 px-4 py-3 rounded-2xl offers-glass-text-shadow">
@@ -121,13 +136,6 @@ export default function OfferDetailModal({ offer, onClose }) {
               <span>
                 Valid till: <strong className="text-amber-300 font-bold">{validTill} IST</strong>
               </span>
-            </div>
-          )}
-
-          {/* Description with Preserved Line Breaks */}
-          {offer.description && (
-            <div className="text-sm sm:text-base text-stone-100 leading-relaxed whitespace-pre-line bg-black/25 p-4 rounded-2xl border border-white/20 offers-glass-text-shadow">
-              {offer.description}
             </div>
           )}
         </div>
@@ -140,6 +148,7 @@ export default function OfferDetailModal({ offer, onClose }) {
               try {
                 sessionStorage.setItem('doodcafe_order_type', isDineIn ? 'dine-in' : 'delivery');
               } catch {}
+              useCartStore.getState().setActiveOffer(offer);
               onClose();
             }}
             className="clay-btn clay-gold w-full min-h-[48px] py-3 px-6 font-extrabold text-base flex items-center justify-center gap-2 rounded-2xl text-stone-950 shadow-lg hover:shadow-amber-500/30 transition-transform active:scale-[0.98]"

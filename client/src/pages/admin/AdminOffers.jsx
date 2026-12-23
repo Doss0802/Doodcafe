@@ -51,7 +51,8 @@ function localInputToUTC(localStr) {
 
 const EMPTY_FORM = {
   title: '',
-  description: '',
+  discountPercent: '',
+  minOrderAmount: '',
   offerType: 'dine-in',
   startAt: '',
   endAt: '',
@@ -134,11 +135,12 @@ export default function AdminOffers() {
     setFormError('');
     setImageError('');
     setForm({
-      title:       offer.title || '',
-      description: offer.description || '',
-      offerType:   offer.offerType || 'dine-in',
-      startAt:     toLocalInput(offer.startAt),
-      endAt:       toLocalInput(offer.endAt),
+      title:           offer.title || '',
+      discountPercent: offer.discountPercent != null ? String(offer.discountPercent) : '',
+      minOrderAmount:  offer.minOrderAmount != null ? String(offer.minOrderAmount) : '',
+      offerType:       offer.offerType || 'dine-in',
+      startAt:         toLocalInput(offer.startAt),
+      endAt:           toLocalInput(offer.endAt),
     });
     setExistingImageUrl(offer.imageUrl || '');
     setImageFile(null);
@@ -206,8 +208,13 @@ export default function AdminOffers() {
       setFormError('Title must be at most 80 characters.');
       return;
     }
-    if (form.description && form.description.trim().length > 300) {
-      setFormError('Description must be at most 300 characters.');
+    const pct = parseInt(form.discountPercent, 10);
+    if (isNaN(pct) || pct < 10 || pct > 100) {
+      setFormError('Discount percentage must be a whole number between 10 and 100.');
+      return;
+    }
+    if (form.minOrderAmount !== '' && (isNaN(Number(form.minOrderAmount)) || Number(form.minOrderAmount) < 0)) {
+      setFormError('Minimum order amount must be ₹0 or greater.');
       return;
     }
     if (form.startAt && form.endAt && new Date(form.endAt) <= new Date(form.startAt)) {
@@ -221,9 +228,8 @@ export default function AdminOffers() {
 
     const formData = new FormData();
     formData.append('title', form.title.trim());
-    if (form.description && form.description.trim()) {
-      formData.append('description', form.description.trim());
-    }
+    formData.append('discountPercent', String(pct));
+    formData.append('minOrderAmount', form.minOrderAmount !== '' ? String(Number(form.minOrderAmount)) : '');
     formData.append('offerType', form.offerType);
 
     const startUtc = localInputToUTC(form.startAt);
@@ -342,18 +348,38 @@ export default function AdminOffers() {
                 <span className="off-char-hint">{form.title.length}/80</span>
               </div>
 
-              {/* Description */}
-              <div className="off-field off-field--full">
-                <label className="off-label">Description</label>
-                <textarea
-                  className="off-input off-textarea"
-                  placeholder="Optional details about the offer…"
-                  maxLength={300}
-                  rows={3}
-                  value={form.description}
-                  onChange={setField('description')}
+              {/* Discount Percentage */}
+              <div className="off-field">
+                <label className="off-label">
+                  Discount Percentage (10%–100%) <span className="off-required">*</span>
+                </label>
+                <input
+                  className="off-input"
+                  type="number"
+                  min={10}
+                  max={100}
+                  step={1}
+                  placeholder="e.g. 20"
+                  value={form.discountPercent}
+                  onChange={setField('discountPercent')}
+                  required
                 />
-                <span className="off-char-hint">{form.description.length}/300</span>
+                <span className="off-hint">Whole number between 10% and 100%</span>
+              </div>
+
+              {/* Minimum Order Amount */}
+              <div className="off-field">
+                <label className="off-label">Minimum Order Amount (₹)</label>
+                <input
+                  className="off-input"
+                  type="number"
+                  min={0}
+                  step="1"
+                  placeholder="Optional (e.g. 299)"
+                  value={form.minOrderAmount}
+                  onChange={setField('minOrderAmount')}
+                />
+                <span className="off-hint">Leave empty for no minimum order</span>
               </div>
 
               {/* Offer Type */}
@@ -527,12 +553,20 @@ export default function AdminOffers() {
                   <div className="off-card-body">
                     <div className="off-card-top">
                       <span className="off-card-title">{offer.title}</span>
-                      {statusBadge(offer.status)}
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {offer.discountPercent != null && (
+                          <span className="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                            {offer.discountPercent}% OFF
+                          </span>
+                        )}
+                        {offer.minOrderAmount != null && Number(offer.minOrderAmount) > 0 && (
+                          <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-200">
+                            Min ₹{Number(offer.minOrderAmount)}
+                          </span>
+                        )}
+                        {statusBadge(offer.status)}
+                      </div>
                     </div>
-
-                    {offer.description && (
-                      <p className="off-card-desc">{offer.description}</p>
-                    )}
 
                     <div className="off-card-meta">
                       <span className="off-card-type">

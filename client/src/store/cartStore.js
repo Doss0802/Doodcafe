@@ -45,6 +45,7 @@ const useCartStore = create(
       orderType: 'takeaway',
       paymentMode: 'cash',
       specialInstructions: '',
+      activeOffer: null,
       isOpen: false,
 
       // Open/close cart drawer
@@ -109,9 +110,35 @@ const useCartStore = create(
         return found ? found.quantity : 0;
       },
 
-      clearCart: () => set({ items: [], specialInstructions: '' }),
+      clearCart: () => set({ items: [], specialInstructions: '', activeOffer: null }),
 
-      setOrderType: (type) => set({ orderType: type }),
+      setActiveOffer: (offer) => {
+        if (!offer || !offer.id) {
+          set({ activeOffer: null });
+          return;
+        }
+        set({
+          activeOffer: {
+            id: offer.id,
+            title: offer.title || '',
+            offerType: offer.offerType || 'dine-in',
+            discountPercent: offer.discountPercent != null ? Number(offer.discountPercent) : null,
+            minOrderAmount: offer.minOrderAmount != null ? Number(offer.minOrderAmount) : null,
+          },
+          orderType: offer.offerType || get().orderType,
+        });
+      },
+
+      clearActiveOffer: () => set({ activeOffer: null }),
+
+      setOrderType: (type) => {
+        const curr = get().activeOffer;
+        if (curr && curr.offerType !== type) {
+          set({ orderType: type, activeOffer: null });
+        } else {
+          set({ orderType: type });
+        }
+      },
       setPaymentMode: (mode) => set({ paymentMode: mode }),
       setSpecialInstructions: (text) => set({ specialInstructions: text }),
 
@@ -132,6 +159,7 @@ const useCartStore = create(
         orderType: state.orderType,
         paymentMode: state.paymentMode,
         specialInstructions: state.specialInstructions,
+        activeOffer: state.activeOffer,
       }),
       merge: (persistedState, currentState) => ({
         ...currentState,
@@ -139,6 +167,7 @@ const useCartStore = create(
         items: sanitizeCartItems(persistedState?.items),
         orderType: persistedState?.orderType || currentState.orderType,
         paymentMode: persistedState?.paymentMode || currentState.paymentMode,
+        activeOffer: persistedState?.activeOffer || null,
         specialInstructions:
           typeof persistedState?.specialInstructions === 'string'
             ? persistedState.specialInstructions

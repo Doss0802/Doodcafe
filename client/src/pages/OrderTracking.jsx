@@ -222,6 +222,20 @@ export default function OrderTracking() {
                 <span>₹{((Number(it.price) || 0) * (Number(it.quantity) || 1)).toFixed(2)}</span>
               </div>
             ))}
+            {Number(order.discountAmount || 0) > 0 && (
+              <>
+                <div className="tracking-item-row">
+                  <span>Menu Bill</span>
+                  <span className="line-through text-stone-400">
+                    ₹{(Number(order.subtotal ?? 0) + Number(order.discountAmount)).toFixed(2)}
+                  </span>
+                </div>
+                <div className="tracking-item-row text-emerald-700 font-semibold">
+                  <span>Offer Discount (-{Number(order.discountPercent ?? 0)}%)</span>
+                  <span>-₹{Number(order.discountAmount).toFixed(2)}</span>
+                </div>
+              </>
+            )}
             {order.taxAmount != null && (
               <>
                 <div className="tracking-item-row">

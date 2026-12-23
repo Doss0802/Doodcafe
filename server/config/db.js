@@ -20,6 +20,10 @@ const connectDB = async () => {
       await sequelize.query('ALTER TABLE "orders" ADD COLUMN IF NOT EXISTS "subtotal" DECIMAL(10, 2);');
       await sequelize.query('ALTER TABLE "orders" ADD COLUMN IF NOT EXISTS "taxAmount" DECIMAL(10, 2);');
       await sequelize.query('ALTER TABLE "orders" ADD COLUMN IF NOT EXISTS "taxRate" DECIMAL(5, 2);');
+      await sequelize.query('ALTER TABLE "orders" ADD COLUMN IF NOT EXISTS "offerId" UUID;');
+      await sequelize.query('ALTER TABLE "orders" ADD COLUMN IF NOT EXISTS "offerTitle" VARCHAR(120);');
+      await sequelize.query('ALTER TABLE "orders" ADD COLUMN IF NOT EXISTS "discountPercent" INTEGER;');
+      await sequelize.query('ALTER TABLE "orders" ADD COLUMN IF NOT EXISTS "discountAmount" DECIMAL(10, 2);');
     } catch (_) {
       // orders table may not exist yet on a fresh DB — sync() will create it below
     }
@@ -38,6 +42,13 @@ const connectDB = async () => {
       await sequelize.query('ALTER TYPE "enum_events_bookings_status" ADD VALUE IF NOT EXISTS \'completed\';');
     } catch (_) {
       // events_bookings table/enum may not exist yet on a fresh DB — sync() will create it below
+    }
+
+    try {
+      await sequelize.query('ALTER TABLE "offers" ADD COLUMN IF NOT EXISTS "discountPercent" INTEGER;');
+      await sequelize.query('ALTER TABLE "offers" ADD COLUMN IF NOT EXISTS "minOrderAmount" DECIMAL(10, 2);');
+    } catch (_) {
+      // offers table may not exist yet on a fresh DB — sync() will create it below
     }
 
     // ── Step 2: Synchronize models (creates tables / columns that don't exist).

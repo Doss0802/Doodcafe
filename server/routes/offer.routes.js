@@ -31,11 +31,14 @@ const offerBodyValidation = [
     .withMessage('Title is required')
     .isLength({ max: 80 })
     .withMessage('Title must be at most 80 characters'),
-  body('description')
+  body('discountPercent')
     .optional({ nullable: true, checkFalsy: true })
-    .trim()
-    .isLength({ max: 300 })
-    .withMessage('Description must be at most 300 characters'),
+    .isInt({ min: 10, max: 100 })
+    .withMessage('discountPercent must be a whole number between 10 and 100'),
+  body('minOrderAmount')
+    .optional({ nullable: true, checkFalsy: true })
+    .isFloat({ min: 0 })
+    .withMessage('minOrderAmount must be 0 or greater'),
   body('offerType')
     .notEmpty()
     .withMessage('Offer type is required')

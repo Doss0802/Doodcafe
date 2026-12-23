@@ -113,6 +113,20 @@ function OrderCard({ order, orderNumber }) {
                   </span>
                 </div>
               ))}
+              {Number(order.discountAmount || 0) > 0 && (
+                <>
+                  <div className="flex items-center justify-between gap-2 text-stone-500 font-medium pt-1 border-t border-stone-200/70">
+                    <span>Menu Bill</span>
+                    <span className="line-through text-stone-400">
+                      ₹{(Number(order.subtotal ?? 0) + Number(order.discountAmount)).toFixed(2)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 text-emerald-700 font-bold">
+                    <span>Offer Discount (-{Number(order.discountPercent ?? 0)}%)</span>
+                    <span>-₹{Number(order.discountAmount).toFixed(2)}</span>
+                  </div>
+                </>
+              )}
               {order.taxAmount != null && (
                 <>
                   <div className="flex items-center justify-between gap-2 text-stone-600 font-medium pt-1 border-t border-stone-200/70">

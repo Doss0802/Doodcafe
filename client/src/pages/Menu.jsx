@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { SlidersHorizontal, ArrowUpDown, ChevronLeft, ChevronRight, ArrowRight } from 'lucide-react';
+import { SlidersHorizontal, ArrowUpDown, ChevronLeft, ChevronRight, ArrowRight, Sparkles, X } from 'lucide-react';
 import useCartStore from '../store/cartStore';
 import axiosInstance from '../api/axiosInstance';
 import MenuCard from '../components/MenuCard';
@@ -142,6 +142,8 @@ export default function Menu() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const cartItems = useCartStore((s) => s.items);
+  const activeOffer = useCartStore((s) => s.activeOffer);
+  const clearActiveOffer = useCartStore((s) => s.clearActiveOffer);
 
   const urlType = searchParams.get('type');
   const urlTable = searchParams.get('table');
@@ -362,6 +364,35 @@ export default function Menu() {
                   </strong>
                 </span>
               </div>
+            </div>
+          )}
+          {activeOffer && (!orderType || activeOffer.offerType === orderType) && (
+            <div className="mt-3 mx-auto max-w-2xl flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-amber-50 via-yellow-50 to-amber-100 border border-amber-300 shadow-xs text-stone-900">
+              <div className="flex items-center gap-2 min-w-0 text-xs sm:text-sm font-bold">
+                <Sparkles size={16} className="text-amber-600 shrink-0" />
+                <span className="truncate">
+                  Offer Zone Active: <strong>{activeOffer.title}</strong>
+                  {activeOffer.discountPercent != null && (
+                    <span className="ml-1.5 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[11px] font-extrabold">
+                      {activeOffer.discountPercent}% OFF
+                    </span>
+                  )}
+                  {activeOffer.minOrderAmount != null && Number(activeOffer.minOrderAmount) > 0 && (
+                    <span className="ml-1.5 text-xs text-amber-800 font-semibold">
+                      (Min ₹{Number(activeOffer.minOrderAmount)})
+                    </span>
+                  )}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={clearActiveOffer}
+                aria-label="Remove active offer"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-bold text-stone-700 hover:bg-amber-200/70 transition shrink-0 cursor-pointer"
+              >
+                <X size={14} />
+                <span>Remove</span>
+              </button>
             </div>
           )}
         </div>

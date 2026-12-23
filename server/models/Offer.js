@@ -46,6 +46,25 @@ const Offer = sequelize.define('Offer', {
     defaultValue: true,
     allowNull: false,
   },
+  discountPercent: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    validate: {
+      min: { args: [10], msg: 'Discount must be at least 10%' },
+      max: { args: [100], msg: 'Discount cannot exceed 100%' },
+    },
+  },
+  minOrderAmount: {
+    type: DataTypes.DECIMAL(10, 2),
+    allowNull: true,
+    validate: {
+      min: { args: [0], msg: 'Minimum order amount cannot be negative' },
+    },
+    get() {
+      const rawValue = this.getDataValue('minOrderAmount');
+      return rawValue !== null && rawValue !== undefined ? parseFloat(rawValue) : null;
+    },
+  },
   _id: {
     type: DataTypes.VIRTUAL,
     get() {

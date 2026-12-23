@@ -218,6 +218,14 @@ export function buildBillData(order = {}, config = BILL_CONFIG) {
 
   const specialInstructions = String(order?.specialInstructions || '').trim();
 
+  const itemsTotal = Number(items.reduce((sum, it) => sum + it.total, 0).toFixed(2));
+  const discountAmount = parseFiniteNumber(order?.discountAmount) || 0;
+  const discountPercent = parseFiniteNumber(order?.discountPercent) || 0;
+  const hasDiscount = discountAmount > 0;
+  const menuSubtotal = hasDiscount
+    ? Number((subtotal + discountAmount).toFixed(2))
+    : itemsTotal;
+
   return {
     config: mergedConfig,
     paperWidth,
@@ -232,6 +240,11 @@ export function buildBillData(order = {}, config = BILL_CONFIG) {
     specialInstructions,
     items,
     itemCount,
+    menuSubtotal,
+    hasDiscount,
+    discountAmount: Number(discountAmount.toFixed(2)),
+    discountPercent,
+    offerTitle: order?.offerTitle ? String(order.offerTitle).trim() : '',
     subtotal,
     tax,
     taxRateLabel,
@@ -369,6 +382,10 @@ export function buildWhatsAppBillText(order = {}, config = BILL_CONFIG) {
 
   lines.push(dashLine);
   lines.push(`Items : ${b.itemCount}`);
+  if (b.hasDiscount) {
+    lines.push(`Menu Bill : INR ${b.menuSubtotal.toFixed(2)}`);
+    lines.push(`Offer (-${b.discountPercent}%) : -INR ${b.discountAmount.toFixed(2)}`);
+  }
   lines.push(`Sub Total : INR ${b.subtotal.toFixed(2)}`);
   if (b.showTaxLines) {
     lines.push(`GST (${b.taxRateLabel}%) : INR ${b.tax.toFixed(2)}`);

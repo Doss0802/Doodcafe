@@ -8,6 +8,7 @@ const ApiResponse = require('../utils/ApiResponse');
 const { emitNewOrder } = require('../admin/admin.socket');
 const { notifyStaffNewOrder } = require('../services/push');
 const { computeTotals } = require('../utils/gst');
+const { resolveValidOffer } = require('../utils/offerHelper');
 
 const getPaytmConfig = () => {
   const isProduction = process.env.PAYTM_ENV === 'production';
@@ -179,7 +180,9 @@ const initiatePayment = async (req, res, next) => {
       });
     }
 
-    const totals = computeTotals(enrichedItems);
+    const validOffer = await resolveValidOffer(req.body?.offerId, resolvedOrderType);
+    const totals = computeTotals(enrichedItems, validOffer);
+    const appliedOffer = validOffer && totals.discountAmount > 0 ? validOffer : null;
 
     const fallbackLocation = 'Coimbatore, Tamil Nadu';
     const fallbackCoords = { lat: 11.0168, lng: 76.9558 };
@@ -202,6 +205,10 @@ const initiatePayment = async (req, res, next) => {
       return await Order.create({
         userId: req.user.id,
         items: enrichedItems,
+        offerId: appliedOffer ? appliedOffer.id : null,
+        offerTitle: appliedOffer ? String(appliedOffer.title || '').slice(0, 120) : null,
+        discountPercent: appliedOffer ? totals.discountPercent : null,
+        discountAmount: appliedOffer ? totals.discountAmount : null,
         subtotal: totals.subtotal,
         taxAmount: totals.taxAmount,
         taxRate: totals.taxRate,

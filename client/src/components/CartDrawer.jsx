@@ -5,12 +5,28 @@ import useAuthStore from '../store/authStore';
 import { computeTotals, GST_RATE_PERCENT } from '../utils/gst';
 
 export default function CartDrawer() {
-  const { items, isOpen, closeCart, updateQuantity, removeItem, orderType } = useCartStore();
+  const { items, isOpen, closeCart, updateQuantity, removeItem, orderType, activeOffer } = useCartStore();
   const { isAuthenticated } = useAuthStore();
   const navigate = useNavigate();
 
+  const currentType = typeof sessionStorage !== 'undefined'
+    ? sessionStorage.getItem('doodcafe_order_type') || orderType
+    : orderType;
+  const matchingOffer = activeOffer && (!currentType || activeOffer.offerType === currentType)
+    ? activeOffer
+    : null;
+
   const totalItems = items.reduce((s, i) => s + i.quantity, 0);
-  const { subtotal, taxAmount, totalAmount } = computeTotals(items);
+  const {
+    menuSubtotal,
+    discountAmount,
+    discountPercent,
+    subtotal,
+    taxAmount,
+    totalAmount,
+    isOfferEligible,
+    amountShortForOffer,
+  } = computeTotals(items, matchingOffer);
 
   const handleCheckout = () => {
     closeCart();
@@ -130,6 +146,24 @@ export default function CartDrawer() {
         {items.length > 0 && (
           <div className="cart-footer">
             <div className="space-y-1 mb-2.5 text-xs text-stone-600">
+              {matchingOffer ? (
+                <>
+                  <div className="flex items-center justify-between">
+                    <span>Menu Bill</span>
+                    <span className="line-through text-stone-400 font-medium">₹{menuSubtotal.toFixed(2)}</span>
+                  </div>
+                  {isOfferEligible ? (
+                    <div className="flex items-center justify-between text-emerald-700 font-bold">
+                      <span>Offer Discount (-{discountPercent}%)</span>
+                      <span>-₹{discountAmount.toFixed(2)}</span>
+                    </div>
+                  ) : (
+                    <div className="text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1">
+                      Add ₹{amountShortForOffer.toFixed(2)} more to unlock {matchingOffer.discountPercent}% OFF
+                    </div>
+                  )}
+                </>
+              ) : null}
               <div className="flex items-center justify-between">
                 <span>Subtotal</span>
                 <span className="font-semibold text-stone-800">₹{subtotal.toFixed(2)}</span>

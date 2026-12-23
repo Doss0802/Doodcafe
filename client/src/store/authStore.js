@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import axiosInstance from '../api/axiosInstance';
+import useCartStore from './cartStore';
 import {
   unsubscribePushSilently,
   rebindPushSubscriptionSilently,
@@ -57,6 +58,7 @@ const useAuthStore = create(
         if (typeof localStorage !== 'undefined') {
           localStorage.removeItem('accessToken');
         }
+        useCartStore.getState().clearActiveOffer();
         set({ user: null, accessToken: null, isAuthenticated: false });
 
         // Non-blocking background server & push cleanup with a short timeout
@@ -113,6 +115,7 @@ const useAuthStore = create(
       clearAuth: () => {
         unsubscribePushSilently();
         localStorage.removeItem('accessToken');
+        useCartStore.getState().clearActiveOffer();
         set({ user: null, accessToken: null, isAuthenticated: false });
       },
 

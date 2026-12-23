@@ -155,6 +155,18 @@ export default function Bill({ order, config = BILL_CONFIG, className = '', inne
             <span>Items :</span>
             <span>{bill.itemCount}</span>
           </div>
+          {bill.hasDiscount && (
+            <>
+              <div className="bill-summary-row">
+                <span>Menu Bill : INR</span>
+                <span>{bill.menuSubtotal.toFixed(2)}</span>
+              </div>
+              <div className="bill-summary-row">
+                <span>Offer (-{bill.discountPercent}%) : -INR</span>
+                <span>{bill.discountAmount.toFixed(2)}</span>
+              </div>
+            </>
+          )}
           <div className="bill-summary-row">
             <span>Sub Total : INR</span>
             <span>{bill.subtotal.toFixed(2)}</span>

@@ -8,6 +8,7 @@ const ApiResponse = require('../utils/ApiResponse');
 const { emitNewOrder, emitOrderStatusUpdate } = require('../admin/admin.socket');
 const { notifyStaffNewOrder, notifyStaffOrderCancelled } = require('../services/push');
 const { computeTotals } = require('../utils/gst');
+const { resolveValidOffer } = require('../utils/offerHelper');
 
 // @desc   Place a new order with stock & availability validation
 // @route  POST /api/v1/orders
@@ -23,7 +24,7 @@ const placeOrder = async (req, res, next) => {
       });
     }
 
-    let { items, paymentMode, customerName, customerPhone, specialInstructions, orderType, customer_location, deliveryAddress, coordinates, tableNumber, tableNo, idempotencyKey } = req.body;
+    let { items, paymentMode, customerName, customerPhone, specialInstructions, orderType, customer_location, deliveryAddress, coordinates, tableNumber, tableNo, idempotencyKey, offerId } = req.body;
 
     // Idempotency: return existing order for duplicate requests with the same key
     if (idempotencyKey && typeof idempotencyKey === 'string' && idempotencyKey.trim()) {
@@ -129,7 +130,9 @@ const placeOrder = async (req, res, next) => {
       });
     }
 
-    const totals = computeTotals(enrichedItems);
+    const validOffer = await resolveValidOffer(offerId, resolvedOrderType);
+    const totals = computeTotals(enrichedItems, validOffer);
+    const appliedOffer = validOffer && totals.discountAmount > 0 ? validOffer : null;
 
     const fallbackLocation = 'Coimbatore, Tamil Nadu';
     const fallbackCoords = { lat: 11.0168, lng: 76.9558 };
@@ -153,6 +156,10 @@ const placeOrder = async (req, res, next) => {
       return await Order.create({
         userId: req.user.id,
         items: enrichedItems,
+        offerId: appliedOffer ? appliedOffer.id : null,
+        offerTitle: appliedOffer ? String(appliedOffer.title || '').slice(0, 120) : null,
+        discountPercent: appliedOffer ? totals.discountPercent : null,
+        discountAmount: appliedOffer ? totals.discountAmount : null,
         subtotal: totals.subtotal,
         taxAmount: totals.taxAmount,
         taxRate: totals.taxRate,
