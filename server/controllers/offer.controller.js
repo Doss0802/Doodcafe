@@ -64,7 +64,7 @@ const getPublicOffers = async (req, res, next) => {
     const offers = await Offer.findAll({
       where,
       order: [['createdAt', 'DESC']],
-      attributes: ['id', 'title', 'description', 'imageUrl', 'offerType', 'startAt', 'endAt', 'createdAt'],
+      attributes: ['id', 'title', 'description', 'imageUrl', 'offerType', 'discountPercent', 'minOrderAmount', 'startAt', 'endAt', 'createdAt'],
     });
 
     const data = offers.map((o) => {

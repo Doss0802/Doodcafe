@@ -43,10 +43,9 @@ function toLocalInput(isoStr) {
 /* ── Convert datetime-local (IST) → UTC ISO for server ─────── */
 function localInputToUTC(localStr) {
   if (!localStr) return null;
-  // The input value is in IST; subtract 5h30m to get UTC
-  const local = new Date(localStr);
-  const utc = new Date(local.getTime() - (5 * 60 + 30) * 60000);
-  return utc.toISOString();
+  const normalized = localStr.length === 16 ? `${localStr}:00` : localStr;
+  const d = new Date(`${normalized}+05:30`);
+  return isNaN(d.getTime()) ? null : d.toISOString();
 }
 
 const EMPTY_FORM = {
