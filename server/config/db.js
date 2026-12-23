@@ -53,6 +53,14 @@ const connectDB = async () => {
       // offers table may not exist yet on a fresh DB — sync() will create it below
     }
 
+    try {
+      await sequelize.query(
+        'CREATE TABLE IF NOT EXISTS "menu_images" ("id" UUID PRIMARY KEY, "mimeType" VARCHAR(50) NOT NULL, "data" BYTEA NOT NULL, "size" INTEGER, "createdAt" TIMESTAMPTZ NOT NULL, "updatedAt" TIMESTAMPTZ NOT NULL);'
+      );
+    } catch (_) {
+      // ignore if table creation is deferred to sync()
+    }
+
     // ── Step 2: Synchronize models (creates tables / columns that don't exist).
     //   alter:false is safe — it never drops columns or data.
     await sequelize.sync({ alter: false });

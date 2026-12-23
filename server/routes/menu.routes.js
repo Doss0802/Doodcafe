@@ -1,6 +1,8 @@
 const express = require('express');
+const crypto = require('crypto');
 const { query, param } = require('express-validator');
 const { getCategories, getMenuItems, getMenuItem, getMenuPublicSettings } = require('../controllers/menu.controller');
+const MenuImage = require('../models/MenuImage');
 const validate = require('../middleware/validate');
 
 const router = express.Router();
@@ -51,6 +53,28 @@ const menuItemIdValidation = [
 router.get('/', menuQueryValidation, validate, getMenuItems);
 router.get('/categories', getCategories);
 router.get('/settings', getMenuPublicSettings);
+router.get('/images/:id', [param('id').isUUID().withMessage('Invalid image ID')], validate, async (req, res, next) => {
+  try {
+    const img = await MenuImage.findByPk(req.params.id);
+    if (!img || !img.data) {
+      return res.status(404).json({ success: false, message: 'Image not found' });
+    }
+    const buf = Buffer.isBuffer(img.data) ? img.data : Buffer.from(img.data);
+    const etag = `"${crypto.createHash('md5').update(buf).digest('hex')}"`;
+
+    res.setHeader('Content-Type', img.mimeType || 'image/jpeg');
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    res.setHeader('ETag', etag);
+
+    if (req.headers['if-none-match'] === etag) {
+      return res.status(304).end();
+    }
+    return res.status(200).send(buf);
+  } catch (err) {
+    next(err);
+  }
+});
 router.get('/items', menuQueryValidation, validate, getMenuItems);
 router.get('/items/:id', menuItemIdValidation, validate, getMenuItem);
 

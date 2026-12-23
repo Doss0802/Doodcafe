@@ -1,35 +1,20 @@
 const express = require('express');
 const router = express.Router();
 const path = require('path');
-const fs = require('fs');
 const multer = require('multer');
-const { MenuItem, Category } = require('../models');
+const { MenuItem, MenuImage, Category } = require('../models');
 const { protect, requireRole } = require('../middleware/auth');
 const ApiResponse = require('../utils/ApiResponse');
 
-// ─── Configure Multer for Image Uploads ────────────────────────────────────────
-const uploadDir = path.join(__dirname, '../uploads');
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true });
-}
-
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, uploadDir);
-  },
-  filename: (req, file, cb) => {
-    const ext = path.extname(file.originalname).toLowerCase();
-    const cleanName = path.basename(file.originalname, ext).replace(/[^a-zA-Z0-9_-]/g, '_');
-    cb(null, `menu-${Date.now()}-${cleanName}${ext}`);
-  },
-});
+// ─── Configure Multer for In-Memory Image Uploads (Persisted in PostgreSQL) ──
+const storage = multer.memoryStorage();
 
 const ALLOWED_MIMES = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif']);
 const ALLOWED_EXTS = /\.(jpeg|jpg|png|webp|gif)$/i;
 
 const upload = multer({
   storage,
-  limits: { fileSize: 5 * 1024 * 1024 }, // 5MB limit (was 10MB — reduced to match upload.js)
+  limits: { fileSize: 5 * 1024 * 1024 }, // 5MB limit
   fileFilter: (req, file, cb) => {
     const ext = path.extname(file.originalname).toLowerCase();
     if (ALLOWED_MIMES.has(file.mimetype.toLowerCase()) && ALLOWED_EXTS.test(ext)) {
@@ -45,22 +30,32 @@ const upload = multer({
 // Middleware: strictly protect and require admin role on all adminMenu routes
 router.use(protect, requireRole('admin'));
 
-// @desc   Upload an image asset for menu item
+// @desc   Upload an image asset for menu item (persisted in PostgreSQL menu_images)
 // @route  POST /upload-image
-router.post('/upload-image', upload.single('image'), (req, res) => {
-  if (!req.file) {
-    return ApiResponse.error(res, {
-      statusCode: 400,
-      message: 'No image file uploaded',
-    });
-  }
+router.post('/upload-image', upload.single('image'), async (req, res, next) => {
+  try {
+    if (!req.file || !req.file.buffer) {
+      return ApiResponse.error(res, {
+        statusCode: 400,
+        message: 'No image file uploaded',
+      });
+    }
 
-  const imageUrl = `/uploads/${req.file.filename}`;
-  return ApiResponse.success(res, {
-    statusCode: 200,
-    message: 'Image uploaded successfully',
-    data: { imageUrl, filename: req.file.filename },
-  });
+    const saved = await MenuImage.create({
+      mimeType: req.file.mimetype || 'image/jpeg',
+      data: req.file.buffer,
+      size: req.file.size || req.file.buffer.length,
+    });
+
+    const imageUrl = `/api/menu/images/${saved.id}`;
+    return ApiResponse.success(res, {
+      statusCode: 200,
+      message: 'Image uploaded successfully',
+      data: { url: imageUrl, imageUrl, id: saved.id },
+    });
+  } catch (err) {
+    next(err);
+  }
 });
 
 // @desc   Get all categories for dropdown pickers
