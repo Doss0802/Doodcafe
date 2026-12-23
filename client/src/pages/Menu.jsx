@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { SlidersHorizontal, ArrowUpDown, ChevronLeft, ChevronRight, ArrowRight, Sparkles, X } from 'lucide-react';
 import useCartStore from '../store/cartStore';
+import { useOffersStore } from '../hooks/useOffers';
 import axiosInstance from '../api/axiosInstance';
 import MenuCard from '../components/MenuCard';
 import ItemModal from '../components/ItemModal';
@@ -143,7 +144,12 @@ export default function Menu() {
   const [searchParams, setSearchParams] = useSearchParams();
   const cartItems = useCartStore((s) => s.items);
   const activeOffer = useCartStore((s) => s.activeOffer);
+  const offerDismissed = useCartStore((s) => s.offerDismissed);
+  const setActiveOffer = useCartStore((s) => s.setActiveOffer);
   const clearActiveOffer = useCartStore((s) => s.clearActiveOffer);
+  const liveOffers = useOffersStore((s) => s.offers);
+  const offersLoading = useOffersStore((s) => s.loading);
+  const fetchOffers = useOffersStore((s) => s.fetchOffers);
 
   const urlType = searchParams.get('type');
   const urlTable = searchParams.get('table');
@@ -182,6 +188,32 @@ export default function Menu() {
 
   const totalCartCount = cartItems.reduce((sum, i) => sum + i.quantity, 0);
   const totalCartAmount = cartItems.reduce((sum, i) => sum + i.price * i.quantity, 0);
+
+  // Live offers matching the current orderType (or all live offers when browsing general Cafe Menu)
+  const matchingLiveOffers = (liveOffers || []).filter((o) => {
+    if (!orderType) return true;
+    if (orderType === 'takeaway') return false;
+    return o.offerType === orderType;
+  });
+
+  // Fetch live offers when entering Menu directly
+  useEffect(() => {
+    if ((liveOffers || []).length === 0 && !offersLoading) {
+      fetchOffers();
+    }
+  }, [liveOffers, offersLoading, fetchOffers]);
+
+  // Auto-apply matching live offer if none is active (unless user explicitly dismissed it)
+  useEffect(() => {
+    if (activeOffer && orderType && activeOffer.offerType !== orderType) {
+      // Mismatched type: drop stale offer without marking dismissed
+      useCartStore.setState({ activeOffer: null });
+      return;
+    }
+    if (!activeOffer && !offerDismissed && matchingLiveOffers.length > 0) {
+      setActiveOffer(matchingLiveOffers[0], { syncOrderType: Boolean(orderType) });
+    }
+  }, [activeOffer, offerDismissed, orderType, matchingLiveOffers, setActiveOffer]);
 
   const handleProceedToCheckout = () => {
     const params = new URLSearchParams();
@@ -367,32 +399,56 @@ export default function Menu() {
             </div>
           )}
           {activeOffer && (!orderType || activeOffer.offerType === orderType) && (
-            <div className="mt-3 mx-auto max-w-2xl flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-amber-50 via-yellow-50 to-amber-100 border border-amber-300 shadow-xs text-stone-900">
-              <div className="flex items-center gap-2 min-w-0 text-xs sm:text-sm font-bold">
-                <Sparkles size={16} className="text-amber-600 shrink-0" />
-                <span className="truncate">
-                  Offer Zone Active: <strong>{activeOffer.title}</strong>
-                  {activeOffer.discountPercent != null && (
-                    <span className="ml-1.5 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[11px] font-extrabold">
-                      {activeOffer.discountPercent}% OFF
-                    </span>
-                  )}
-                  {activeOffer.minOrderAmount != null && Number(activeOffer.minOrderAmount) > 0 && (
-                    <span className="ml-1.5 text-xs text-amber-800 font-semibold">
-                      (Min ₹{Number(activeOffer.minOrderAmount)})
-                    </span>
-                  )}
-                </span>
+            <div className="mt-3 mx-auto max-w-2xl px-4 py-2.5 rounded-2xl bg-gradient-to-r from-amber-50 via-yellow-50 to-amber-100 border border-amber-300 shadow-xs text-stone-900 space-y-2">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2 min-w-0 text-xs sm:text-sm font-bold">
+                  <Sparkles size={16} className="text-amber-600 shrink-0" />
+                  <span className="truncate">
+                    Offer Zone Active: <strong>{activeOffer.title}</strong>
+                    {activeOffer.discountPercent != null && (
+                      <span className="ml-1.5 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[11px] font-extrabold">
+                        {activeOffer.discountPercent}% OFF
+                      </span>
+                    )}
+                    {activeOffer.minOrderAmount != null && Number(activeOffer.minOrderAmount) > 0 && (
+                      <span className="ml-1.5 text-xs text-amber-800 font-semibold">
+                        (Min ₹{Number(activeOffer.minOrderAmount)})
+                      </span>
+                    )}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={clearActiveOffer}
+                  aria-label="Remove active offer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-bold text-stone-700 hover:bg-amber-200/70 transition shrink-0 cursor-pointer"
+                >
+                  <X size={14} />
+                  <span>Remove</span>
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={clearActiveOffer}
-                aria-label="Remove active offer"
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-bold text-stone-700 hover:bg-amber-200/70 transition shrink-0 cursor-pointer"
-              >
-                <X size={14} />
-                <span>Remove</span>
-              </button>
+              {matchingLiveOffers.length > 1 && (
+                <div className="flex items-center gap-1.5 flex-wrap pt-1 border-t border-amber-200/80">
+                  <span className="text-[11px] font-bold text-amber-900 mr-1">Available Offers:</span>
+                  {matchingLiveOffers.map((o) => {
+                    const selected = activeOffer.id === o.id;
+                    return (
+                      <button
+                        key={o.id}
+                        type="button"
+                        onClick={() => setActiveOffer(o, { syncOrderType: Boolean(orderType) })}
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition cursor-pointer ${
+                          selected
+                            ? 'bg-stone-900 text-amber-300'
+                            : 'bg-white/80 text-stone-800 border border-amber-300 hover:bg-amber-100'
+                        }`}
+                      >
+                        {o.title} ({o.discountPercent}% OFF)
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
         </div>

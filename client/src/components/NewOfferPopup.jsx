@@ -88,7 +88,7 @@ export default function NewOfferPopup() {
 
         <div className="overflow-y-auto p-5 space-y-4 flex-1">
           {hasValidImage ? (
-            <div className="w-full rounded-2xl overflow-hidden p-2 flex items-center justify-center border border-white/20">
+            <div className="w-full rounded-2xl overflow-hidden p-2 flex items-center justify-center border border-white/15 bg-[#12100E]">
               <img
                 src={resolvedSrc}
                 alt={popupOffer.title}
@@ -97,7 +97,7 @@ export default function NewOfferPopup() {
               />
             </div>
           ) : (
-            <div className="w-full min-h-[120px] flex flex-col items-center justify-center text-center p-5 border border-white/20 rounded-2xl">
+            <div className="w-full min-h-[120px] flex flex-col items-center justify-center text-center p-5 border border-amber-400/25 rounded-2xl bg-[#12100E]">
               <Gift size={30} className="text-amber-300 mb-2 drop-shadow-md" />
               <span className="text-xs uppercase tracking-wider text-amber-200 font-extrabold offers-glass-text-shadow">
                 {isDineIn ? 'Dine-in Special' : 'Live Delivery Special'}
@@ -123,7 +123,7 @@ export default function NewOfferPopup() {
           )}
 
           {validTill && (
-            <div className="flex items-center gap-2 text-xs text-stone-100 bg-black/25 border border-amber-400/35 px-3.5 py-2.5 rounded-xl offers-glass-text-shadow">
+            <div className="flex items-center gap-2 text-xs text-stone-100 bg-[#12100E] border border-amber-400/35 px-3.5 py-2.5 rounded-xl">
               <Calendar size={15} className="text-amber-300 flex-shrink-0" />
               <span>
                 Valid till: <strong className="text-amber-300 font-bold">{validTill} IST</strong>

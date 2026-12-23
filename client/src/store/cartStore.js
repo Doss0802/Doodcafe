@@ -46,6 +46,7 @@ const useCartStore = create(
       paymentMode: 'cash',
       specialInstructions: '',
       activeOffer: null,
+      offerDismissed: false,
       isOpen: false,
 
       // Open/close cart drawer
@@ -110,9 +111,9 @@ const useCartStore = create(
         return found ? found.quantity : 0;
       },
 
-      clearCart: () => set({ items: [], specialInstructions: '', activeOffer: null }),
+      clearCart: () => set({ items: [], specialInstructions: '', activeOffer: null, offerDismissed: false }),
 
-      setActiveOffer: (offer) => {
+      setActiveOffer: (offer, { syncOrderType = true } = {}) => {
         if (!offer || !offer.id) {
           set({ activeOffer: null });
           return;
@@ -125,11 +126,12 @@ const useCartStore = create(
             discountPercent: offer.discountPercent != null ? Number(offer.discountPercent) : null,
             minOrderAmount: offer.minOrderAmount != null ? Number(offer.minOrderAmount) : null,
           },
-          orderType: offer.offerType || get().orderType,
+          offerDismissed: false,
+          orderType: syncOrderType ? (offer.offerType || get().orderType) : get().orderType,
         });
       },
 
-      clearActiveOffer: () => set({ activeOffer: null }),
+      clearActiveOffer: () => set({ activeOffer: null, offerDismissed: true }),
 
       setOrderType: (type) => {
         const curr = get().activeOffer;
