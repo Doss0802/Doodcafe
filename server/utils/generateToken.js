@@ -61,11 +61,13 @@ const generateRefreshToken = (user, tokenVersion = 0, role = 'customer', options
  */
 const setRefreshCookie = (res, token, maxAge = SEVEN_DAYS_MS) => {
   const isProduction = process.env.NODE_ENV === 'production';
+  const cookieDomain = process.env.COOKIE_DOMAIN ? process.env.COOKIE_DOMAIN.trim() : '';
   res.cookie('refreshToken', token, {
     httpOnly: true,
     secure: isProduction,
     sameSite: isProduction ? 'none' : 'lax',
     path: '/',
+    ...(cookieDomain ? { domain: cookieDomain } : {}),
     maxAge: Math.max(0, maxAge),
   });
 };
@@ -75,11 +77,13 @@ const setRefreshCookie = (res, token, maxAge = SEVEN_DAYS_MS) => {
  */
 const clearRefreshCookie = (res) => {
   const isProduction = process.env.NODE_ENV === 'production';
+  const cookieDomain = process.env.COOKIE_DOMAIN ? process.env.COOKIE_DOMAIN.trim() : '';
   res.clearCookie('refreshToken', {
     httpOnly: true,
     secure: isProduction,
     sameSite: isProduction ? 'none' : 'lax',
     path: '/',
+    ...(cookieDomain ? { domain: cookieDomain } : {}),
   });
 };
 

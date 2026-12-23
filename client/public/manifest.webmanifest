@@ -2,6 +2,8 @@
   "name": "Dood Cafe",
   "short_name": "Dood Cafe",
   "description": "Dood Cafe — Mix of Premium & Desi Feel",
+  "id": "/",
+  "scope": "/",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#FFFDF7",

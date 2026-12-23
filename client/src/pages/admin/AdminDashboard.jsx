@@ -481,7 +481,10 @@ export default function AdminDashboard() {
 /* ── Table QR Codes Generator Component ───────────────────────────── */
 function TableQrCodesSection() {
   const [tableCount, setTableCount] = useState(10);
-  const productionDomain = 'https://doodcafe-frontend.onrender.com';
+  const productionDomain =
+    typeof window !== 'undefined' && window.location?.origin
+      ? window.location.origin
+      : 'https://doodcafe-frontend.onrender.com';
 
   const count = Math.max(1, Math.min(10, parseInt(tableCount, 10) || 1));
   const tableNumbers = Array.from({ length: count }, (_, i) => i + 1);

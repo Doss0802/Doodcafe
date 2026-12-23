@@ -58,7 +58,7 @@ router.get('/public-key', (req, res) => {
  */
 router.post('/subscribe', optionalAuth, async (req, res, next) => {
   try {
-    const { subscription, endpoint: rawEndpoint, keys: rawKeys, role: bodyRole, orderId } = req.body;
+    const { subscription, endpoint: rawEndpoint, keys: rawKeys, orderId } = req.body;
 
     const endpoint = subscription?.endpoint || rawEndpoint;
     const keys = subscription?.keys || rawKeys;
@@ -73,7 +73,7 @@ router.post('/subscribe', optionalAuth, async (req, res, next) => {
     }
 
     const userId = req.user ? req.user.id : null;
-    const resolvedRole = req.user?.role || bodyRole || 'customer';
+    const resolvedRole = req.user ? (req.user.role || 'customer') : 'customer';
     const userAgent = req.headers['user-agent'] || null;
 
     const [record, created] = await PushSubscription.findOrCreate({
