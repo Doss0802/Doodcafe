@@ -39,9 +39,11 @@ const register = async (req, res, next) => {
     // Convert old MongoDB hash triggers to use strict bcrypt.hash(password, 10)
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    // Initialization workflow: If no admin user exists in DB, grant 'admin' role to the first registrant
+    // Initialization workflow: Only auto-grant 'admin' if zero admins exist AND email matches ADMIN_EMAIL
     const adminCount = await User.count({ where: { role: 'admin' } });
-    const assignedRole = adminCount === 0 ? 'admin' : 'customer';
+    const configuredAdminEmail = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
+    const isDesignatedAdmin = Boolean(configuredAdminEmail && email.trim().toLowerCase() === configuredAdminEmail);
+    const assignedRole = adminCount === 0 && isDesignatedAdmin ? 'admin' : 'customer';
 
     // Create user cleanly via Sequelize
     const newUser = await User.create({ name, email, password: hashedPassword, role: 'customer' });

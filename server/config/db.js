@@ -68,6 +68,9 @@ const connectDB = async () => {
     // ── Step 3: Ensure indexes and tables exist (idempotent IF NOT EXISTS guards).
     try {
       await sequelize.query('CREATE UNIQUE INDEX IF NOT EXISTS "orders_idempotency_key_idx" ON "orders" ("idempotencyKey") WHERE "idempotencyKey" IS NOT NULL;');
+      await sequelize.query('CREATE UNIQUE INDEX IF NOT EXISTS "orders_orderNumber_unique" ON "orders" ("orderNumber") WHERE "orderNumber" IS NOT NULL;');
+      await sequelize.query('CREATE UNIQUE INDEX IF NOT EXISTS "orders_billNumber_unique" ON "orders" ("billNumber") WHERE "billNumber" IS NOT NULL;');
+      await sequelize.query('CREATE INDEX IF NOT EXISTS "orders_offer_id_idx" ON "orders" ("offerId");');
       await sequelize.query('CREATE INDEX IF NOT EXISTS "orders_paytm_order_id_idx" ON "orders" ("paytmOrderId");');
       await sequelize.query('CREATE INDEX IF NOT EXISTS "orders_transaction_id_idx" ON "orders" ("transactionId");');
       await sequelize.query('CREATE INDEX IF NOT EXISTS "offer_images_offer_id_idx" ON "offer_images" ("offerId");');

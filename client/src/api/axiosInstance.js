@@ -1,9 +1,9 @@
 import axios from 'axios';
 
-// In development: falls back to local server. In production: uses VITE_API_URL from .env
-const rawApiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+// In development: falls back to local server. In production: uses VITE_API_URL or same-origin '/api'
+const rawApiUrl = import.meta.env.VITE_API_URL || (import.meta.env.PROD ? '' : 'http://localhost:5000');
 const cleanBase = rawApiUrl.replace(/\/+$/, '').replace(/\/api(\/v1)?\/?$/, '');
-const API_URL = `${cleanBase}/api`;
+const API_URL = cleanBase ? `${cleanBase}/api` : '/api';
 
 const axiosInstance = axios.create({
   baseURL: API_URL,

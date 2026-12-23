@@ -78,9 +78,7 @@ const io = new Server(httpServer, {
       // Allow no-origin (Postman, curl), all localhost ports, and Render URLs
       if (
         !origin ||
-        /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin) ||
-        /\.onrender\.com$/i.test(origin) ||
-        origin.endsWith('.onrender.com') ||
+        (process.env.NODE_ENV !== 'production' && /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin)) ||
         WS_ALLOWED_ORIGINS.includes(origin)
       ) {
         return cb(null, true);
@@ -139,15 +137,19 @@ app.use(
   })
 );
 
-// Dynamic CORS Origin Evaluator — explicitly supports http://localhost:5174 (local dev)
-// alongside 5173, 5175, live Render URLs (e.g., https://onrender.com), and CLIENT_ORIGIN.
+// Dynamic CORS Origin Evaluator — explicitly allows CLIENT_ORIGIN, Render app URLs,
+// and localhost ports in non-production environments.
 const allowedOrigins = [
   ...configuredClientOrigins,
-  'http://localhost:5173',
-  'http://localhost:5174',  // primary frontend dev port
-  'http://localhost:5175',
-  'http://127.0.0.1:5173',
-  'http://127.0.0.1:5174',
+  ...(process.env.NODE_ENV !== 'production'
+    ? [
+        'http://localhost:5173',
+        'http://localhost:5174',
+        'http://localhost:5175',
+        'http://127.0.0.1:5173',
+        'http://127.0.0.1:5174',
+      ]
+    : []),
   'https://onrender.com',
   'https://doodcafe.onrender.com',
   'https://doodcafe-frontend.onrender.com',
@@ -172,8 +174,7 @@ app.use(
     if (
       !origin ||
       allowedOrigins.includes(origin) ||
-      /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin) ||
-      /\.onrender\.com$/i.test(origin)
+      (process.env.NODE_ENV !== 'production' && /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin))
     ) {
       return callback(null, {
         origin: true,
