@@ -234,10 +234,14 @@ export default function AdminOffers() {
     const startUtc = localInputToUTC(form.startAt);
     if (startUtc) {
       formData.append('startAt', startUtc);
+    } else if (editingId) {
+      formData.append('startAt', '');
     }
     const endUtc = localInputToUTC(form.endAt);
     if (endUtc) {
       formData.append('endAt', endUtc);
+    } else if (editingId) {
+      formData.append('endAt', '');
     }
 
     // Handle image payload

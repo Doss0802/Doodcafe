@@ -362,6 +362,17 @@ const updateOffer = async (req, res, next) => {
       }
     }
 
+    const wasLive = computeStatus(offer) === 'live';
+    const nextStart = startAt !== undefined ? (startAt ? new Date(startAt) : null) : offer.startAt;
+    const nextEnd = endAt !== undefined ? (endAt ? new Date(endAt) : null) : offer.endAt;
+    const nextIsActive = isActive !== undefined ? isActive : offer.isActive;
+    const datesChanged = startAt !== undefined || endAt !== undefined || isActive !== undefined;
+    const now = new Date();
+    const isImmediatelyLive = Boolean(
+      nextIsActive && (!nextStart || nextStart <= now) && (!nextEnd || nextEnd > now)
+    );
+    const nextExpired = Boolean(nextEnd && nextEnd <= now);
+
     await offer.update({
       title: title !== undefined ? title.trim() : offer.title,
       description: description !== undefined ? (description ? description.trim() : null) : offer.description,
@@ -375,9 +386,10 @@ const updateOffer = async (req, res, next) => {
         minOrderAmount !== undefined
           ? (minOrderAmount !== null && String(minOrderAmount).trim() !== '' ? parseFloat(Number(minOrderAmount).toFixed(2)) : null)
           : offer.minOrderAmount,
-      startAt: startAt !== undefined ? (startAt ? new Date(startAt) : null) : offer.startAt,
-      endAt: endAt !== undefined ? (endAt ? new Date(endAt) : null) : offer.endAt,
-      isActive: isActive !== undefined ? isActive : offer.isActive,
+      startAt: nextStart,
+      endAt: nextEnd,
+      isActive: nextIsActive,
+      ...(datesChanged ? { liveNotified: isImmediatelyLive, expiredNotified: nextExpired } : {}),
     });
 
     // If image changed or was removed, clean up old image (Cloudinary or local)
@@ -392,6 +404,21 @@ const updateOffer = async (req, res, next) => {
     };
 
     try {
+      if (!wasLive && isImmediatelyLive) {
+        emitNewOffer(responseOffer);
+        const targetRoute = responseOffer.offerType === 'dine-in' ? '/offers/dinein' : '/offers/delivery';
+        const discountPart = responseOffer.discountPercent != null ? ` · ${responseOffer.discountPercent}% OFF` : '';
+        sendToRoles(['customer'], {
+          title: 'Dood Cafe — New Offer!',
+          body: `${responseOffer.title}${discountPart}`,
+          icon: '/cafe_logo.png',
+          badge: '/cafe_logo.png',
+          tag: `offer-${responseOffer.id}`,
+          data: { url: targetRoute },
+          orderId: responseOffer.id,
+          kind: 'new_offer',
+        }).catch(() => {});
+      }
       emitOffersUpdated({ action: 'updated', offer: responseOffer });
     } catch (_) {}
 
