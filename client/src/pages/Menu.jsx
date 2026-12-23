@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { SlidersHorizontal, ArrowUpDown, ChevronLeft, ChevronRight, ArrowRight, Sparkles, X } from 'lucide-react';
+import { SlidersHorizontal, ArrowUpDown, ChevronLeft, ChevronRight, ArrowRight, X } from 'lucide-react';
 import useCartStore from '../store/cartStore';
 import { useOffersStore } from '../hooks/useOffers';
 import axiosInstance from '../api/axiosInstance';
@@ -405,26 +405,9 @@ export default function Menu() {
             </div>
           )}
           {matchingLiveOffers.length > 0 && (
-            <div className="mt-3 mx-auto max-w-2xl px-4 py-2.5 rounded-2xl bg-gradient-to-r from-amber-50 via-yellow-50 to-amber-100 border border-amber-300 shadow-xs text-stone-900 space-y-2">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                <div className="flex items-center gap-2 min-w-0 text-xs sm:text-sm font-bold">
-                  <Sparkles size={16} className="text-amber-600 shrink-0" />
-                  <span className="truncate">
-                    {activeOffer && (!orderType || activeOffer.offerType === orderType) ? (
-                      <>
-                        Offer Applied: <strong>{activeOffer.title}</strong>
-                        {activeOffer.discountPercent != null && (
-                          <span className="ml-1.5 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[11px] font-extrabold">
-                            {activeOffer.discountPercent}% OFF
-                          </span>
-                        )}
-                      </>
-                    ) : (
-                      <span>Offers Available ({matchingLiveOffers.length})</span>
-                    )}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+            <div className="mt-3 mx-auto w-full max-w-xl px-3.5 py-2.5 rounded-2xl bg-gradient-to-r from-amber-50 via-yellow-50 to-amber-100 border border-amber-300 shadow-xs text-stone-900">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="min-w-0 flex-1">
                   <select
                     aria-label="Select offer"
                     value={activeOffer && (!orderType || activeOffer.offerType === orderType) ? activeOffer.id : ''}
@@ -437,27 +420,27 @@ export default function Menu() {
                         if (chosen) setActiveOffer(chosen, { syncOrderType: Boolean(orderType) });
                       }
                     }}
-                    className="min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-amber-300 text-stone-900 focus:outline-none focus:ring-2 focus:ring-amber-400 max-w-full"
+                    className="w-full max-w-full min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-amber-300 text-stone-900 truncate text-ellipsis overflow-hidden focus:outline-none focus:ring-2 focus:ring-amber-400"
                   >
                     <option value="">No Offer (Regular Menu Price)</option>
                     {matchingLiveOffers.map((o) => (
                       <option key={o.id} value={o.id}>
-                        {o.title} ({o.discountPercent}% OFF{o.minOrderAmount ? ` · Min ₹${Number(o.minOrderAmount)}` : ''})
+                        {o.title}
                       </option>
                     ))}
                   </select>
-                  {activeOffer && (!orderType || activeOffer.offerType === orderType) && (
-                    <button
-                      type="button"
-                      onClick={clearActiveOffer}
-                      aria-label="Remove active offer"
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[36px] rounded-xl text-xs font-bold text-stone-700 bg-white/80 border border-amber-200 hover:bg-amber-200/70 transition shrink-0 cursor-pointer"
-                    >
-                      <X size={14} />
-                      <span>Remove</span>
-                    </button>
-                  )}
                 </div>
+                {activeOffer && (!orderType || activeOffer.offerType === orderType) && (
+                  <button
+                    type="button"
+                    onClick={clearActiveOffer}
+                    aria-label="Remove active offer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[38px] rounded-xl text-xs font-bold text-stone-700 bg-white/80 border border-amber-200 hover:bg-amber-200/70 transition shrink-0 cursor-pointer"
+                  >
+                    <X size={14} />
+                    <span>Remove</span>
+                  </button>
+                )}
               </div>
             </div>
           )}

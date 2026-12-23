@@ -24,6 +24,8 @@ export default function CartDrawer() {
     subtotal,
     taxAmount,
     totalAmount,
+    isOfferEligible,
+    amountShortForOffer,
   } = computeTotals(items, matchingOffer);
 
   const handleCheckout = () => {
@@ -150,11 +152,16 @@ export default function CartDrawer() {
                     <span>Menu Bill</span>
                     <span className="line-through text-stone-400 font-medium">₹{menuSubtotal.toFixed(2)}</span>
                   </div>
-                  <div className="flex items-center justify-between text-emerald-700 font-semibold">
-                    <span>{matchingOffer.title} (-{discountPercent}%)</span>
-                    <span>-₹{discountAmount.toFixed(2)}</span>
+                  <div className="flex items-center justify-between text-emerald-700 font-semibold gap-2">
+                    <span className="min-w-0 truncate">{matchingOffer.title} (-{discountPercent}%)</span>
+                    <span className="shrink-0">-₹{discountAmount.toFixed(2)}</span>
                   </div>
                 </>
+              )}
+              {matchingOffer && Number(matchingOffer.discountPercent) > 0 && !isOfferEligible && Number(matchingOffer.minOrderAmount) > 0 && amountShortForOffer > 0 && (
+                <p className="text-[11px] text-amber-800 font-medium">
+                  Eligible on menu orders above ₹{Number(matchingOffer.minOrderAmount)} (add ₹{amountShortForOffer.toFixed(2)} more)
+                </p>
               )}
               <div className="flex items-center justify-between">
                 <span>Sub Total</span>

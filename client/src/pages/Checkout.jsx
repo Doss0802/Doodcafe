@@ -293,7 +293,17 @@ export default function Checkout() {
     subtotal,
     taxAmount,
     totalAmount,
+    isOfferEligible,
+    amountShortForOffer,
   } = computeTotals(displayItems, matchingOffer);
+
+  const preserveScrollOnOfferChange = (action) => {
+    const y = typeof window !== 'undefined' ? window.scrollY : 0;
+    action();
+    if (typeof window !== 'undefined' && typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => window.scrollTo({ top: y, behavior: 'instant' }));
+    }
+  };
 
   // ── Geolocation & Reverse Geocoding Auto-Fill ──────────────────────────────
   const handleFetchLiveLocation = () => {
@@ -969,36 +979,40 @@ export default function Checkout() {
             </div>
             <div className="summary-divider" />
             {matchingLiveOffers.length > 0 && (
-              <div className="mb-3 space-y-1.5">
+              <div className="mb-3 space-y-1.5 min-w-0">
                 <label htmlFor="checkout-offer-select" className="block text-[11px] font-extrabold uppercase tracking-wider text-stone-500">
                   Apply Offer
                 </label>
-                <div className="flex items-center gap-2">
-                  <select
-                    id="checkout-offer-select"
-                    value={matchingOffer ? matchingOffer.id : ''}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      if (!val) {
-                        clearActiveOffer();
-                      } else {
-                        const chosen = matchingLiveOffers.find((o) => o.id === val);
-                        if (chosen) setActiveOffer(chosen);
-                      }
-                    }}
-                    className="flex-1 min-w-0 min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold bg-stone-50 border border-stone-300 text-stone-900 focus:outline-none focus:ring-2 focus:ring-amber-400"
-                  >
-                    <option value="">No Offer (Regular Menu Price)</option>
-                    {matchingLiveOffers.map((o) => (
-                      <option key={o.id} value={o.id}>
-                        {o.title} ({o.discountPercent}% OFF{o.minOrderAmount ? ` · Min ₹${Number(o.minOrderAmount)}` : ''})
-                      </option>
-                    ))}
-                  </select>
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="min-w-0 flex-1">
+                    <select
+                      id="checkout-offer-select"
+                      value={matchingOffer ? matchingOffer.id : ''}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        preserveScrollOnOfferChange(() => {
+                          if (!val) {
+                            clearActiveOffer();
+                          } else {
+                            const chosen = matchingLiveOffers.find((o) => o.id === val);
+                            if (chosen) setActiveOffer(chosen);
+                          }
+                        });
+                      }}
+                      className="w-full max-w-full min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold bg-stone-50 border border-stone-300 text-stone-900 truncate text-ellipsis overflow-hidden focus:outline-none focus:ring-2 focus:ring-amber-400"
+                    >
+                      <option value="">No Offer (Regular Menu Price)</option>
+                      {matchingLiveOffers.map((o) => (
+                        <option key={o.id} value={o.id}>
+                          {o.title}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                   {matchingOffer && (
                     <button
                       type="button"
-                      onClick={clearActiveOffer}
+                      onClick={() => preserveScrollOnOfferChange(clearActiveOffer)}
                       className="px-2.5 py-1.5 min-h-[38px] rounded-xl text-xs font-bold text-stone-700 bg-stone-100 hover:bg-stone-200 border border-stone-300 transition shrink-0 cursor-pointer"
                     >
                       Remove
@@ -1019,10 +1033,15 @@ export default function Checkout() {
                     <span className="line-through text-stone-400">₹{menuSubtotal.toFixed(2)}</span>
                   </div>
                   <div className="summary-subtotal-row text-emerald-700 font-semibold">
-                    <span>{matchingOffer.title} (-{discountPercent}%)</span>
-                    <span>-₹{discountAmount.toFixed(2)}</span>
+                    <span className="min-w-0 truncate pr-2">{matchingOffer.title} (-{discountPercent}%)</span>
+                    <span className="shrink-0">-₹{discountAmount.toFixed(2)}</span>
                   </div>
                 </>
+              )}
+              {matchingOffer && Number(matchingOffer.discountPercent) > 0 && !isOfferEligible && Number(matchingOffer.minOrderAmount) > 0 && amountShortForOffer > 0 && (
+                <p className="text-[11px] text-amber-800 font-medium my-1">
+                  Eligible on menu orders above ₹{Number(matchingOffer.minOrderAmount)} (add ₹{amountShortForOffer.toFixed(2)} more)
+                </p>
               )}
               <div className="summary-subtotal-row">
                 <span>Sub Total</span>
