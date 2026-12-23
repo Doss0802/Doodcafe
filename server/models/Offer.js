@@ -46,6 +46,16 @@ const Offer = sequelize.define('Offer', {
     defaultValue: true,
     allowNull: false,
   },
+  liveNotified: {
+    type: DataTypes.BOOLEAN,
+    defaultValue: false,
+    allowNull: false,
+  },
+  expiredNotified: {
+    type: DataTypes.BOOLEAN,
+    defaultValue: false,
+    allowNull: false,
+  },
   discountPercent: {
     type: DataTypes.INTEGER,
     allowNull: true,

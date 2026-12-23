@@ -239,6 +239,13 @@ const createOffer = async (req, res, next) => {
       imageUrl = normalizeOfferImageUrl(imageUrl);
     }
 
+    const parsedStart = startAt ? new Date(startAt) : null;
+    const parsedEnd = endAt ? new Date(endAt) : null;
+    const now = new Date();
+    const isImmediatelyLive = Boolean(
+      (!parsedStart || parsedStart <= now) && (!parsedEnd || parsedEnd > now)
+    );
+
     const offer = await Offer.create({
       id: offerId,
       title: title ? title.trim() : '',
@@ -247,9 +254,11 @@ const createOffer = async (req, res, next) => {
       offerType,
       discountPercent: parsedDiscount,
       minOrderAmount: parsedMinOrder,
-      startAt: startAt ? new Date(startAt) : null,
-      endAt: endAt ? new Date(endAt) : null,
+      startAt: parsedStart,
+      endAt: parsedEnd,
       isActive: true,
+      liveNotified: isImmediatelyLive,
+      expiredNotified: false,
     });
 
     if (req.file && req.file.storageType === 'db' && req.file.processedBuffer) {
