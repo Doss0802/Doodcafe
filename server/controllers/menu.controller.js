@@ -55,7 +55,7 @@ const getMenuItems = async (req, res, next) => {
       if (cat) categoryId = cat.id;
     }
 
-    // Sequelize: Fetch all available items with their category association
+    // Sequelize: Fetch all available items with deterministic ordering
     const rawRows = await MenuItem.findAll({
       where: { available: true },
       include: [
@@ -65,6 +65,7 @@ const getMenuItems = async (req, res, next) => {
           attributes: ['id', 'name', 'slug', 'icon'],
         },
       ],
+      order: [['createdAt', 'ASC'], ['id', 'ASC']],
     });
 
     // Convert Sequelize instances to plain objects for in-memory DSA pipeline

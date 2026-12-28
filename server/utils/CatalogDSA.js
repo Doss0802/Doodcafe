@@ -135,7 +135,10 @@ const getComparator = (sortBy) => {
     case 'price_desc':
       return (a, b) => b.price - a.price;
     case 'popularity':
-      return (a, b) => (b.isBestseller ? 1 : 0) - (a.isBestseller ? 1 : 0);
+      return (a, b) =>
+        (b.isBestseller ? 1 : 0) - (a.isBestseller ? 1 : 0) ||
+        new Date(a.createdAt || 0) - new Date(b.createdAt || 0) ||
+        String(a.id || '').localeCompare(String(b.id || ''));
     case 'prep_time':
       return (a, b) => (a.preparationTime || 0) - (b.preparationTime || 0);
     case 'name':

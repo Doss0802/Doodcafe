@@ -30,6 +30,15 @@ const upload = multer({
 // Middleware: strictly protect and require admin role on all adminMenu routes
 router.use(protect, requireRole('admin'));
 
+async function saveUploadedMenuImage(file) {
+  const saved = await MenuImage.create({
+    mimeType: file.mimetype || 'image/jpeg',
+    data: file.buffer,
+    size: file.size || file.buffer.length,
+  });
+  return { id: saved.id, url: `/api/menu/images/${saved.id}` };
+}
+
 // @desc   Upload an image asset for menu item (persisted in PostgreSQL menu_images)
 // @route  POST /upload-image
 router.post('/upload-image', upload.single('image'), async (req, res, next) => {
@@ -41,17 +50,11 @@ router.post('/upload-image', upload.single('image'), async (req, res, next) => {
       });
     }
 
-    const saved = await MenuImage.create({
-      mimeType: req.file.mimetype || 'image/jpeg',
-      data: req.file.buffer,
-      size: req.file.size || req.file.buffer.length,
-    });
-
-    const imageUrl = `/api/menu/images/${saved.id}`;
+    const { id, url: imageUrl } = await saveUploadedMenuImage(req.file);
     return ApiResponse.success(res, {
       statusCode: 200,
       message: 'Image uploaded successfully',
-      data: { url: imageUrl, imageUrl, id: saved.id },
+      data: { url: imageUrl, imageUrl, id },
     });
   } catch (err) {
     next(err);
@@ -80,7 +83,7 @@ router.get('/items', async (req, res, next) => {
   try {
     const items = await MenuItem.findAll({
       include: [{ model: Category, as: 'category', attributes: ['id', 'name', 'slug', 'icon'] }],
-      order: [['name', 'ASC']],
+      order: [['createdAt', 'ASC'], ['id', 'ASC']],
     });
     return ApiResponse.success(res, {
       statusCode: 200,
@@ -116,8 +119,9 @@ router.post('/add-item', upload.single('image'), async (req, res, next) => {
 
     // Determine imageUrl: uploaded file takes precedence, else body imageUrl / image
     let imageUrl = req.body.imageUrl || req.body.image || '';
-    if (req.file) {
-      imageUrl = `/uploads/${req.file.filename}`;
+    if (req.file && req.file.buffer) {
+      const savedImg = await saveUploadedMenuImage(req.file);
+      imageUrl = savedImg.url;
     }
 
     // Resolve Category UUID
@@ -255,10 +259,10 @@ router.put('/update-item/:id', upload.single('image'), async (req, res, next) =>
     }
 
     // Image override logic
-    if (req.file) {
-      const newImageUrl = `/uploads/${req.file.filename}`;
-      updateData.imageUrl = newImageUrl;
-      updateData.image = newImageUrl;
+    if (req.file && req.file.buffer) {
+      const savedImg = await saveUploadedMenuImage(req.file);
+      updateData.imageUrl = savedImg.url;
+      updateData.image = savedImg.url;
     } else if (req.body.imageUrl || req.body.image) {
       const manualUrl = req.body.imageUrl || req.body.image;
       updateData.imageUrl = manualUrl;

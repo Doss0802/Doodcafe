@@ -57,6 +57,12 @@ const connectDB = async () => {
       await sequelize.query(
         'CREATE TABLE IF NOT EXISTS "menu_images" ("id" UUID PRIMARY KEY, "mimeType" VARCHAR(50) NOT NULL, "data" BYTEA NOT NULL, "size" INTEGER, "createdAt" TIMESTAMPTZ NOT NULL, "updatedAt" TIMESTAMPTZ NOT NULL);'
       );
+      await sequelize.query(
+        'UPDATE "menu_items" SET "image" = NULL WHERE "image" = \'/uploads/undefined\';'
+      );
+      await sequelize.query(
+        'UPDATE "menu_items" SET "imageUrl" = NULL WHERE "imageUrl" = \'/uploads/undefined\';'
+      );
     } catch (_) {
       // ignore if table creation is deferred to sync()
     }
