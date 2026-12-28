@@ -10,6 +10,9 @@ const {
   updateMenuSettings,
   getMenuManagerItems,
   updateMenuItemAdmin,
+  getAdminStaff,
+  createAdminStaff,
+  deleteAdminStaff,
 } = require('./admin.controller');
 const { protect, requireRole } = require('../middleware/auth');
 const { sensitiveLimiter } = require('../middleware/rateLimiter');
@@ -140,6 +143,35 @@ router.patch(
   ],
   validate,
   updateMenuItemAdmin
+);
+
+/**
+ * 10. My Staffs Management (Admin Only)
+ */
+router.get('/staff', requireRole('admin'), getAdminStaff);
+
+router.post(
+  '/staff',
+  requireRole('admin'),
+  sensitiveLimiter,
+  [
+    body('name').trim().notEmpty().withMessage('Staff name is required').isLength({ max: 50 }),
+    body('staffNumber').optional({ nullable: true, checkFalsy: true }).trim().isLength({ max: 50 }),
+    body('phone').optional({ nullable: true, checkFalsy: true }).trim().isLength({ max: 15 }),
+    body('dob').optional({ nullable: true, checkFalsy: true }).isISO8601().withMessage('Valid date of birth is required'),
+    body('email').trim().isEmail().withMessage('Valid email address is required'),
+    body('password').isLength({ min: 6, max: 128 }).withMessage('Password must be at least 6 characters'),
+  ],
+  validate,
+  createAdminStaff
+);
+
+router.delete(
+  '/staff/:id',
+  requireRole('admin'),
+  [param('id').isUUID().withMessage('Invalid staff ID format')],
+  validate,
+  deleteAdminStaff
 );
 
 module.exports = router;

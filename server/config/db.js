@@ -30,6 +30,8 @@ const connectDB = async () => {
 
     try {
       await sequelize.query('ALTER TABLE "users" ALTER COLUMN "refreshToken" TYPE TEXT;');
+      await sequelize.query('ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "staffNumber" VARCHAR(50);');
+      await sequelize.query('ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "dob" DATE;');
     } catch (_) {
       // users table may not exist yet on a fresh DB — sync() will create it below
     }

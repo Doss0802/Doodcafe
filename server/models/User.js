@@ -51,6 +51,14 @@ const User = sequelize.define('User', {
     type: DataTypes.STRING(15),
     allowNull: true,
   },
+  staffNumber: {
+    type: DataTypes.STRING(50),
+    allowNull: true,
+  },
+  dob: {
+    type: DataTypes.DATEONLY,
+    allowNull: true,
+  },
   tokenVersion: {
     type: DataTypes.INTEGER,
     defaultValue: 0,

@@ -499,6 +499,94 @@ const updateMenuItemAdmin = async (req, res, next) => {
   }
 };
 
+/**
+ * ─── 10. My Staffs Management (Admin Only) ────────────────────────────────────
+ */
+const getAdminStaff = async (req, res, next) => {
+  try {
+    const staffList = await User.findAll({
+      where: { role: 'staff' },
+      attributes: ['id', 'name', 'staffNumber', 'phone', 'dob', 'email', 'createdAt'],
+      order: [['createdAt', 'DESC']],
+    });
+
+    return ApiResponse.success(res, {
+      statusCode: 200,
+      data: staffList,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const createAdminStaff = async (req, res, next) => {
+  try {
+    const { name, staffNumber, phone, dob, email, password } = req.body;
+    const normalizedEmail = String(email || '').trim().toLowerCase();
+
+    const existing = await User.findOne({ where: { email: normalizedEmail } });
+    if (existing) {
+      return ApiResponse.error(res, {
+        statusCode: 409,
+        message: 'An account with this email already exists.',
+      });
+    }
+
+    const staffUser = await User.create({
+      name: String(name || '').trim(),
+      staffNumber: staffNumber ? String(staffNumber).trim() : null,
+      phone: phone ? String(phone).trim() : null,
+      dob: dob || null,
+      email: normalizedEmail,
+      password,
+      role: 'staff',
+    });
+
+    return ApiResponse.success(res, {
+      statusCode: 201,
+      message: `Staff account "${staffUser.name}" created successfully`,
+      data: {
+        id: staffUser.id,
+        name: staffUser.name,
+        staffNumber: staffUser.staffNumber,
+        phone: staffUser.phone,
+        dob: staffUser.dob,
+        email: staffUser.email,
+        role: staffUser.role,
+        createdAt: staffUser.createdAt,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const deleteAdminStaff = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const staffUser = await User.findOne({
+      where: { id, role: 'staff' },
+    });
+
+    if (!staffUser) {
+      return ApiResponse.error(res, {
+        statusCode: 404,
+        message: 'Staff member not found',
+      });
+    }
+
+    await staffUser.destroy();
+
+    return ApiResponse.success(res, {
+      statusCode: 200,
+      message: `Staff member "${staffUser.name}" deleted`,
+      data: { id },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   getDashboardTrends,
   getTopSellingItems,
@@ -509,4 +597,7 @@ module.exports = {
   updateMenuSettings,
   getMenuManagerItems,
   updateMenuItemAdmin,
+  getAdminStaff,
+  createAdminStaff,
+  deleteAdminStaff,
 };
