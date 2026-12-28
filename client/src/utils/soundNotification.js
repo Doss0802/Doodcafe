@@ -125,7 +125,7 @@ export const onAudioStatusChange = (cb) => {
   return () => statusListeners.delete(cb);
 };
 
-const gestureEvents = ['pointerdown', 'click', 'touchend', 'keydown'];
+const gestureEvents = ['pointerdown', 'touchstart', 'click', 'touchend', 'keydown'];
 
 const handleUserGesture = () => {
   unlockAudio().then((ok) => {

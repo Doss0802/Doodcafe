@@ -4,11 +4,28 @@ import {
   isAudioUnlocked,
   isAudioBlocked,
   onAudioStatusChange,
+  unlockAudio,
   enableAndTestBellSound,
   notifyOrderEvent,
 } from '../utils/soundNotification';
 import { resolveOrderType, isVisibleStaffOrder } from '../pages/staff/components/staffOrderStatus';
-import { usePushSubscription } from './usePushSubscription';
+import { usePushSubscription, rebindPushSubscriptionSilently } from './usePushSubscription';
+
+const ALERTS_OPTED_IN_KEY = 'dood_alerts_enabled';
+
+function readInitialAlertsOptIn() {
+  try {
+    if (typeof localStorage !== 'undefined' && localStorage.getItem(ALERTS_OPTED_IN_KEY) === 'true') {
+      return true;
+    }
+  } catch (_) {}
+  try {
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      return true;
+    }
+  } catch (_) {}
+  return false;
+}
 
 /**
  * Shared hook for Admin & Staff panels to manage single-gesture audio unlock,
@@ -20,6 +37,7 @@ export function useAdminSoundAlerts(role = 'staff', externalPush = null) {
 
   const [soundUnlocked, setSoundUnlocked] = useState(() => isAudioUnlocked());
   const [soundBlocked, setSoundBlocked] = useState(() => isAudioBlocked());
+  const [alertsOptedIn, setAlertsOptedIn] = useState(() => readInitialAlertsOptIn());
   const [testingSound, setTestingSound] = useState(false);
 
   useEffect(() => {
@@ -34,6 +52,31 @@ export function useAdminSoundAlerts(role = 'staff', externalPush = null) {
     return unsubscribe;
   }, []);
 
+  // Silently unlock AudioContext on first screen tap & re-sync Web Push when opted-in
+  useEffect(() => {
+    if (!alertsOptedIn || typeof window === 'undefined') return undefined;
+
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      rebindPushSubscriptionSilently(role).catch(() => {});
+    }
+
+    if (isAudioUnlocked()) return undefined;
+
+    let handled = false;
+    const events = ['pointerdown', 'touchstart', 'keydown'];
+    const handleFirstGesture = () => {
+      if (handled) return;
+      handled = true;
+      events.forEach((ev) => window.removeEventListener(ev, handleFirstGesture));
+      unlockAudio().catch(() => {});
+    };
+
+    events.forEach((ev) => window.addEventListener(ev, handleFirstGesture, { passive: true, once: true }));
+    return () => {
+      events.forEach((ev) => window.removeEventListener(ev, handleFirstGesture));
+    };
+  }, [alertsOptedIn, role]);
+
   const isPushSupported = push.isSupported;
   const isIosNonStandalone = push.isIosNonStandalone;
   const isPushAvailable = push.isPushAvailable;
@@ -47,9 +90,10 @@ export function useAdminSoundAlerts(role = 'staff', externalPush = null) {
     !isIosNonStandalone &&
     (!isPushSubscribed || pushPermission !== 'granted');
 
-  const audioNeedsUnlock = !soundUnlocked || soundBlocked;
+  const effectiveAudioActive = !soundBlocked && (soundUnlocked || alertsOptedIn);
+  const audioNeedsUnlock = !effectiveAudioActive;
   const bothActive =
-    !audioNeedsUnlock &&
+    effectiveAudioActive &&
     !isIosNonStandalone &&
     (!isPushSupported || (pushPermission === 'granted' && (isPushSubscribed || !isPushAvailable)));
   const needsBanner =
@@ -79,6 +123,12 @@ export function useAdminSoundAlerts(role = 'staff', externalPush = null) {
       const [soundOk] = await Promise.all([soundPromise, pushPromise]);
 
       if (soundOk) {
+        try {
+          if (typeof localStorage !== 'undefined') {
+            localStorage.setItem(ALERTS_OPTED_IN_KEY, 'true');
+          }
+        } catch (_) {}
+        setAlertsOptedIn(true);
         setSoundUnlocked(true);
         setSoundBlocked(false);
         if (bothActive) {
