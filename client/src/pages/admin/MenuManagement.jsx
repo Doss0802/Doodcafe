@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
   PlusCircle,
@@ -15,6 +15,7 @@ import {
   ChefHat,
   Leaf,
   Eye,
+  Search,
 } from 'lucide-react';
 import axiosInstance from '../../api/axiosInstance';
 import toast from 'react-hot-toast';
@@ -135,6 +136,186 @@ function PanelHeader({ icon, title, subtitle, iconBg }) {
   );
 }
 
+/* ─── Category + Live Dish Search Picker ───────────────────── */
+function getItemCategoryId(item) {
+  return String(
+    item?.categoryId ||
+      (typeof item?.category === 'object' ? item.category?.id || item.category?._id : item?.category) ||
+      ''
+  );
+}
+
+function DishSearchPicker({
+  categories,
+  items,
+  selectedCategory,
+  onCategoryChange,
+  searchQuery,
+  onSearchChange,
+  selectedId,
+  onSelect,
+  accent = 'amber',
+  inputId,
+}) {
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef(null);
+
+  useEffect(() => {
+    const handleOutside = (e) => {
+      if (containerRef.current && !containerRef.current.contains(e.target)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
+
+  const categoryCounts = useMemo(() => {
+    const counts = new Map();
+    items.forEach((it) => {
+      const cId = getItemCategoryId(it);
+      if (cId) counts.set(cId, (counts.get(cId) || 0) + 1);
+    });
+    return counts;
+  }, [items]);
+
+  const filteredItems = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return items.filter((it) => {
+      if (selectedCategory !== 'all' && getItemCategoryId(it) !== String(selectedCategory)) {
+        return false;
+      }
+      if (q && !String(it.name || '').toLowerCase().includes(q)) {
+        return false;
+      }
+      return true;
+    });
+  }, [items, selectedCategory, searchQuery]);
+
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4" ref={containerRef}>
+      <div>
+        <FieldLabel>Filter by Category</FieldLabel>
+        <FieldSelect
+          id={`${inputId}-category`}
+          value={selectedCategory}
+          onChange={(e) => {
+            onCategoryChange(e.target.value);
+            setOpen(true);
+          }}
+          accent={accent}
+        >
+          <option value="all">All Categories ({items.length})</option>
+          {categories.map((c) => {
+            const cId = String(c.id || c._id);
+            const count = categoryCounts.get(cId) || 0;
+            return (
+              <option key={cId} value={cId}>
+                {c.name} ({count})
+              </option>
+            );
+          })}
+        </FieldSelect>
+      </div>
+
+      <div className="relative">
+        <FieldLabel required>Search & Select Dish</FieldLabel>
+        <div className="relative">
+          <Search
+            size={15}
+            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400 pointer-events-none"
+          />
+          <input
+            id={inputId}
+            type="text"
+            value={searchQuery}
+            placeholder="Search dish name..."
+            autoComplete="off"
+            onFocus={() => setOpen(true)}
+            onChange={(e) => {
+              onSearchChange(e.target.value);
+              setOpen(true);
+            }}
+            className={`w-full pl-9 pr-8 py-2.5 rounded-xl border border-stone-200 bg-white text-stone-900
+              placeholder-stone-400 text-sm shadow-sm
+              focus:outline-none focus:ring-2 focus:ring-${accent}-500/20 focus:border-${accent}-500 transition`}
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              aria-label="Clear dish search"
+              onClick={() => {
+                onSearchChange('');
+                onSelect('');
+                setOpen(true);
+              }}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 text-stone-400 hover:text-stone-700"
+            >
+              <X size={14} />
+            </button>
+          )}
+        </div>
+
+        {open && (
+          <div className="absolute z-30 left-0 right-0 mt-1.5 max-h-64 overflow-y-auto rounded-xl border border-stone-200 bg-white shadow-xl divide-y divide-stone-100">
+            {filteredItems.length === 0 ? (
+              <div className="px-4 py-4 text-xs text-stone-400 text-center">
+                No matching dishes found
+              </div>
+            ) : (
+              filteredItems.map((it) => {
+                const id = it.id || it._id;
+                const isSelected = String(id) === String(selectedId);
+                const thumb = it.image || it.imageUrl;
+                const catName =
+                  typeof it.category === 'object' ? it.category?.name : '';
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      onSelect(id);
+                      onSearchChange(it.name || '');
+                      setOpen(false);
+                    }}
+                    className={`w-full flex items-center gap-3 px-3 py-2.5 text-left transition-colors ${
+                      isSelected ? 'bg-amber-50' : 'hover:bg-stone-50'
+                    }`}
+                  >
+                    {thumb ? (
+                      <img
+                        src={resolveImageUrl(thumb)}
+                        alt={it.name}
+                        className="w-9 h-9 rounded-lg object-cover border border-stone-200 shrink-0"
+                      />
+                    ) : (
+                      <div className="w-9 h-9 rounded-lg bg-stone-100 flex items-center justify-center shrink-0">
+                        <Utensils size={14} className="text-stone-400" />
+                      </div>
+                    )}
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-semibold text-stone-900 truncate">
+                        {it.name}
+                      </p>
+                      <p className="text-[11px] text-stone-400 truncate">
+                        {catName || 'Uncategorized'}
+                      </p>
+                    </div>
+                    <span className="text-xs font-bold text-stone-800 shrink-0">
+                      &#8377;{it.price}
+                    </span>
+                  </button>
+                );
+              })
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /* ═══════════════════════════════════════════════════════════════
    Main Component
 ═══════════════════════════════════════════════════════════════ */
@@ -163,10 +344,14 @@ export default function MenuManagement() {
 
   // Panel B — Remove Item
   const [removeId, setRemoveId] = useState('');
+  const [removeCatFilter, setRemoveCatFilter] = useState('all');
+  const [removeSearch, setRemoveSearch] = useState('');
   const [deleting, setDeleting] = useState(false);
 
   // Panel C — Update Item
   const [updateId, setUpdateId]               = useState('');
+  const [updateCatFilter, setUpdateCatFilter] = useState('all');
+  const [updateSearch, setUpdateSearch]       = useState('');
   const [updateName, setUpdateName]           = useState('');
   const [updatePrice, setUpdatePrice]         = useState('');
   const [updateDesc, setUpdateDesc]           = useState('');
@@ -297,6 +482,7 @@ export default function MenuManagement() {
       toast.success(res.data?.message || `"${name}" deleted.`);
       setItems((prev) => prev.filter((i) => (i.id || i._id) !== removeId));
       setRemoveId('');
+      setRemoveSearch('');
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to delete item');
     } finally {
@@ -387,14 +573,7 @@ export default function MenuManagement() {
                 <ChefHat className="text-amber-500" size={22} />
                 Menu Management
               </h1>
-              <span className="bg-amber-100 text-amber-700 text-[10px] font-bold px-2.5 py-1
-                rounded-full border border-amber-200 whitespace-nowrap">
-                PostgreSQL Sync
-              </span>
             </div>
-            <p className="text-stone-500 text-xs mt-0.5 hidden sm:block">
-              Add new dishes, remove existing items, and update prices in real time
-            </p>
           </div>
 
           <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
@@ -407,7 +586,7 @@ export default function MenuManagement() {
                 size={13}
                 className={loading ? 'animate-spin text-amber-500' : 'text-stone-500'}
               />
-              Sync DB
+              Refresh
             </button>
             <Link
               to="/menu"
@@ -460,7 +639,7 @@ export default function MenuManagement() {
                 icon={<PlusCircle className="text-amber-500" size={20} />}
                 iconBg="bg-amber-50"
                 title="Add New Dish to Menu"
-                subtitle="Inserts a new row into the PostgreSQL `menu_items` table"
+                subtitle="Create a new dish for the cafe menu"
               />
 
               <form onSubmit={handleAddItem} className="space-y-5">
@@ -569,7 +748,7 @@ export default function MenuManagement() {
                   className="clay-btn clay-gold w-full py-3.5 min-h-[48px] font-bold text-stone-900 flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   {submittingAdd ? (
-                    <><RefreshCw className="animate-spin" size={16} /> Adding to Database&hellip;</>
+                    <><RefreshCw className="animate-spin" size={16} /> Adding Dish&hellip;</>
                   ) : (
                     <><CheckCircle2 size={17} /> Add Dish to Menu</>
                   )}
@@ -650,28 +829,23 @@ export default function MenuManagement() {
               <PanelHeader
                 icon={<Trash2 className="text-rose-600" size={20} />}
                 iconBg="bg-rose-50"
-                title="Remove Dish from Database"
-                subtitle="Permanently purges the selected row from `menu_items`"
+                title="Remove Dish"
+                subtitle="Permanently remove a dish from the cafe menu"
               />
 
               <div className="space-y-5">
-                <div>
-                  <FieldLabel required>Select Target Dish to Remove</FieldLabel>
-                  <FieldSelect
-                    id="remove-item-picker"
-                    value={removeId}
-                    onChange={(e) => setRemoveId(e.target.value)}
-                    accent="rose"
-                    className="focus:ring-rose-500/20 focus:border-rose-500"
-                  >
-                    <option value="">&#8212; Choose a dish ({items.length} available) &#8212;</option>
-                    {items.map((item) => (
-                      <option key={item.id || item._id} value={item.id || item._id}>
-                        {item.name} &#8212; &#8377;{item.price}
-                      </option>
-                    ))}
-                  </FieldSelect>
-                </div>
+                <DishSearchPicker
+                  categories={categories}
+                  items={items}
+                  selectedCategory={removeCatFilter}
+                  onCategoryChange={setRemoveCatFilter}
+                  searchQuery={removeSearch}
+                  onSearchChange={setRemoveSearch}
+                  selectedId={removeId}
+                  onSelect={setRemoveId}
+                  accent="rose"
+                  inputId="remove-item-picker"
+                />
 
                 {selectedRemoveItem && (
                   <div className="flex items-center gap-4 p-4 rounded-xl
@@ -717,13 +891,13 @@ export default function MenuManagement() {
                   className="clay-btn clay-danger w-full py-3.5 min-h-[48px] font-bold flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {deleting ? (
-                    <><RefreshCw className="animate-spin" size={16} /> Deleting from PostgreSQL&hellip;</>
+                    <><RefreshCw className="animate-spin" size={16} /> Deleting Dish&hellip;</>
                   ) : (
                     <><Trash2 size={16} /> Permanently Delete Dish</>
                   )}
                 </button>
                 <p className="text-stone-400 text-[11px] text-center">
-                  Triggers a confirmation prompt then executes Sequelize .destroy() with no page reload
+                  You will be asked to confirm before the dish is removed
                 </p>
               </div>
             </Card>
@@ -742,23 +916,18 @@ export default function MenuManagement() {
               />
 
               <div className="mb-6">
-                <FieldLabel required>Select Dish to Edit</FieldLabel>
-                <FieldSelect
-                  id="update-item-picker"
-                  value={updateId}
-                  onChange={(e) => handleSelectUpdate(e.target.value)}
+                <DishSearchPicker
+                  categories={categories}
+                  items={items}
+                  selectedCategory={updateCatFilter}
+                  onCategoryChange={setUpdateCatFilter}
+                  searchQuery={updateSearch}
+                  onSearchChange={setUpdateSearch}
+                  selectedId={updateId}
+                  onSelect={handleSelectUpdate}
                   accent="blue"
-                  className="focus:ring-blue-500/20 focus:border-blue-500"
-                >
-                  <option value="">
-                    &#8212; Choose an item to edit ({items.length} items) &#8212;
-                  </option>
-                  {items.map((item) => (
-                    <option key={item.id || item._id} value={item.id || item._id}>
-                      {item.name} &#8212; &#8377;{item.price}
-                    </option>
-                  ))}
-                </FieldSelect>
+                  inputId="update-item-picker"
+                />
               </div>
 
               {selectedUpdateItem ? (
@@ -870,7 +1039,7 @@ export default function MenuManagement() {
                     className="clay-btn clay-dark w-full py-3.5 min-h-[48px] font-bold flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
                   >
                     {savingUpdate ? (
-                      <><RefreshCw className="animate-spin" size={16} /> Updating PostgreSQL&hellip;</>
+                      <><RefreshCw className="animate-spin" size={16} /> Saving Changes&hellip;</>
                     ) : (
                       <><CheckCircle2 size={17} /> Save Dish Changes</>
                     )}

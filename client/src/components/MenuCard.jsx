@@ -9,6 +9,7 @@ export default function MenuCard({ item, onItemClick, showPrice = true }) {
   const { items, addItem, updateQuantity, removeItem } = useCartStore();
 
   const itemId = getItemId(item);
+  const isUnavailable = item?.available === false;
   const cartItem = itemId ? items.find((i) => getItemId(i) === itemId) : null;
 
   // ─── Dynamic Port 5174 -> Port 5000 Resolution Bridge ───────────────────────
@@ -17,7 +18,7 @@ export default function MenuCard({ item, onItemClick, showPrice = true }) {
 
   const handleAdd = (e) => {
     e.stopPropagation();
-    if (!itemId) return;
+    if (isUnavailable || !itemId) return;
     addItem({ ...item, _id: itemId, id: itemId, menuItemId: itemId });
 
     // Trigger visual flying cart animation
@@ -52,13 +53,18 @@ export default function MenuCard({ item, onItemClick, showPrice = true }) {
 
   return (
     <article
-      className="menu-card"
+      className={`menu-card ${isUnavailable ? 'opacity-60 grayscale-[35%]' : ''}`}
       id={`menu-item-${itemId || 'unknown'}`}
       onClick={() => onItemClick && onItemClick(item)}
       style={{ cursor: onItemClick ? 'pointer' : 'default' }}
     >
       {/* Badges */}
       <div className="menu-card-badges">
+        {isUnavailable && (
+          <span className="badge bg-stone-800 text-white border border-stone-700">
+            Unavailable
+          </span>
+        )}
         {item.isVeg ? (
           <span className="badge badge-veg" title="Vegetarian">
             <Leaf size={10} /> Veg
@@ -128,8 +134,18 @@ export default function MenuCard({ item, onItemClick, showPrice = true }) {
             </span>
           </div>
 
-          {/* Cart controls: Add button or Quantity increase/decrease controls */}
-          {cartItem ? (
+          {/* Cart controls: Unavailable, Add button, or Quantity increase/decrease controls */}
+          {isUnavailable ? (
+            <button
+              type="button"
+              disabled
+              onClick={(e) => e.stopPropagation()}
+              className="btn-add-cart opacity-60 cursor-not-allowed"
+              aria-label={`${item.name} is unavailable`}
+            >
+              Unavailable
+            </button>
+          ) : cartItem ? (
             <div className="menu-card-cart-controls" onClick={(e) => e.stopPropagation()}>
               <button
                 className="card-qty-btn"

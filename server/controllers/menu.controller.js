@@ -55,9 +55,8 @@ const getMenuItems = async (req, res, next) => {
       if (cat) categoryId = cat.id;
     }
 
-    // Sequelize: Fetch all available items with deterministic ordering
+    // Sequelize: Fetch all menu items (including unavailable) with deterministic ordering
     const rawRows = await MenuItem.findAll({
-      where: { available: true },
       include: [
         {
           model: Category,
@@ -84,7 +83,7 @@ const getMenuItems = async (req, res, next) => {
       category: categoryId || (category && category !== 'all' ? category : null),
       veg,
       bestseller,
-      available: true,
+      available: undefined,
       minPrice,
       maxPrice,
       search,

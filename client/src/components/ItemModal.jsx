@@ -12,10 +12,12 @@ export default function ItemModal({ item, onClose, showPrice = true }) {
 
   if (!item) return null;
 
+  const isUnavailable = item.available === false;
   const rawImage = item.imageUrl || item.image || getItemImage(item) || '';
   const resolvedImageSrc = resolveImageUrl(rawImage);
 
   const handleAddToCart = (e) => {
+    if (isUnavailable) return;
     const resolvedId = getItemId(item);
     if (!resolvedId) return;
     const normalizedItem = {
@@ -62,6 +64,11 @@ export default function ItemModal({ item, onClose, showPrice = true }) {
             </div>
           )}
           <div className="modal-badges">
+            {isUnavailable && (
+              <span className="badge bg-stone-800 text-white border border-stone-700">
+                Unavailable
+              </span>
+            )}
             {item.isVeg ? (
               <span className="badge badge-veg"><Leaf size={11} /> Veg</span>
             ) : (
@@ -128,13 +135,16 @@ export default function ItemModal({ item, onClose, showPrice = true }) {
 
             <button
               id={`modal-add-btn-${item._id}`}
-              className="btn btn-primary btn-modal-add"
+              className={`btn btn-primary btn-modal-add ${isUnavailable ? 'opacity-60 cursor-not-allowed' : ''}`}
+              disabled={isUnavailable}
               onClick={handleAddToCart}
             >
               <ShoppingBag size={18} />
-              {showPrice && item.show_prices_to_public !== false
-                ? `Add to Cart · ₹${item.price * quantity}`
-                : 'Add to Cart'}
+              {isUnavailable
+                ? 'Currently Unavailable'
+                : showPrice && item.show_prices_to_public !== false
+                  ? `Add to Cart · ₹${item.price * quantity}`
+                  : 'Add to Cart'}
             </button>
           </div>
         </div>

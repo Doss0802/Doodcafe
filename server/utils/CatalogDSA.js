@@ -297,7 +297,7 @@ const binarySearchPriceRange = (items, minPrice = 0, maxPrice = Infinity) => {
 const filterMenuItems = (items, criteria = {}) => {
   if (!Array.isArray(items)) return [];
 
-  const { category, veg, bestseller, available = true, minPrice, maxPrice, search } = criteria;
+  const { category, veg, bestseller, available = undefined, minPrice, maxPrice, search } = criteria;
 
   // If search term exists, construct Trie index for O(K) token search
   let matchingSearchIds = null;
