@@ -658,11 +658,6 @@ export default function Checkout() {
             <div className="form-group">
               <div className="flex items-center justify-between mb-1.5">
                 <label className="form-label" style={{ marginBottom: 0 }}><Package size={15} /> Order Type</label>
-                {isTableLocked && (
-                  <span className="text-xs font-bold text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-full border border-amber-300">
-                    🔒 Table {tableNumber} QR Locked
-                  </span>
-                )}
               </div>
 
               {/* Locked: show label only */}
@@ -706,7 +701,7 @@ export default function Checkout() {
             {/* ── Dine-in Table Selection or Read-Only Scanned Card ── */}
             {selectedOrderType === 'dine-in' && (
               isTableLocked ? (
-                <div className="bg-gradient-to-r from-amber-50 to-orange-50 border-2 border-amber-300 rounded-2xl p-4 sm:p-5 flex items-center justify-between shadow-xs mb-4">
+                <div className="bg-gradient-to-r from-amber-50 to-orange-50 border-2 border-amber-300 rounded-2xl p-4 sm:p-5 flex items-center shadow-xs mb-4">
                   <div className="flex items-center gap-3.5">
                     <div className="w-12 h-12 rounded-xl bg-amber-500 text-white flex items-center justify-center font-extrabold text-2xl shadow-xs">
                       🍽️
@@ -718,14 +713,8 @@ export default function Checkout() {
                       <div className="text-lg sm:text-xl font-black text-stone-900 font-mono">
                         Table No: {tableNumber}
                       </div>
-                      <p className="text-xs text-amber-700/90 mt-0.5">
-                        Scanned via table QR. Food will be served hot directly to your table.
-                      </p>
                     </div>
                   </div>
-                  <span className="text-xs font-bold bg-amber-200/90 text-amber-900 px-3 py-1 rounded-full border border-amber-300 whitespace-nowrap">
-                    QR Locked
-                  </span>
                 </div>
               ) : (
                 <div className="bg-amber-50/60 border-2 border-amber-200 rounded-2xl p-4 sm:p-5 shadow-xs mb-4">
