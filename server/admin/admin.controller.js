@@ -3,6 +3,7 @@ const Order = require('../models/Order');
 const MenuItem = require('../models/MenuItem');
 const SiteSettings = require('../models/SiteSettings');
 const User = require('../models/User');
+const PushSubscription = require('../models/PushSubscription');
 const ApiResponse = require('../utils/ApiResponse');
 const { emitOrderStatusUpdate } = require('./admin.socket');
 const { notifyCustomerOrderCompleted } = require('../services/push');
@@ -575,6 +576,11 @@ const deleteAdminStaff = async (req, res, next) => {
       });
     }
 
+    // Revoke active sessions & push subscriptions before destroying the staff account
+    await PushSubscription.destroy({ where: { userId: staffUser.id } }).catch(() => {});
+    staffUser.tokenVersion = (staffUser.tokenVersion || 0) + 1;
+    staffUser.refreshToken = null;
+    await staffUser.save().catch(() => {});
     await staffUser.destroy();
 
     return ApiResponse.success(res, {
