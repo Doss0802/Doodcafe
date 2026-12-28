@@ -53,9 +53,25 @@ export default function Checkout() {
 
   const urlTable = searchParams.get('table');
   const urlType = searchParams.get('type');
-  // Lock only if the QR table param is a valid cafe table (1-10)
-  const urlTableNum = parseInt(urlTable, 10);
-  const isTableLocked = Boolean(urlTable && urlTableNum >= 1 && urlTableNum <= 10);
+  let storedTable = '';
+  try {
+    storedTable = sessionStorage.getItem('doodcafe_table') || '';
+  } catch (_) {}
+  const resolvedQrTable = urlTable || storedTable;
+  // Lock only if the QR table param is a valid cafe table (1-50)
+  const urlTableNum = parseInt(resolvedQrTable, 10);
+  const isTableLocked = Boolean(resolvedQrTable && urlTableNum >= 1 && urlTableNum <= 50);
+
+  useEffect(() => {
+    if (urlTable) {
+      const parsed = parseInt(urlTable, 10);
+      if (parsed >= 1 && parsed <= 50) {
+        try {
+          sessionStorage.setItem('doodcafe_table', String(parsed));
+        } catch (_) {}
+      }
+    }
+  }, [urlTable]);
 
   const [placing, setPlacing] = useState(false);
   const [locating, setLocating] = useState(false);
@@ -723,7 +739,22 @@ export default function Checkout() {
                     Tap your table number so counter staff can serve your dishes.
                   </p>
                   <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
-                    {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
+                    {Array.from(
+                      {
+                        length: Math.max(
+                          10,
+                          Math.min(
+                            50,
+                            Number(
+                              typeof localStorage !== 'undefined'
+                                ? localStorage.getItem('doodcafe_total_tables')
+                                : 10
+                            ) || 10
+                          )
+                        ),
+                      },
+                      (_, i) => i + 1
+                    ).map((n) => (
                       <button
                         key={n}
                         type="button"

@@ -94,8 +94,8 @@ const orderValidation = [
       const orderType = req.body && req.body.orderType;
       if (orderType === 'dine-in') {
         const n = parseInt(val, 10);
-        if (isNaN(n) || n < 1 || n > 10) {
-          throw new Error('Table number must be between 1 and 10 for dine-in orders');
+        if (isNaN(n) || n < 1 || n > 50) {
+          throw new Error('Table number must be between 1 and 50 for dine-in orders');
         }
       }
       return true;
@@ -108,8 +108,8 @@ const orderValidation = [
       const orderType = req.body && req.body.orderType;
       if (orderType === 'dine-in') {
         const n = parseInt(val, 10);
-        if (isNaN(n) || n < 1 || n > 10) {
-          throw new Error('Table number must be between 1 and 10 for dine-in orders');
+        if (isNaN(n) || n < 1 || n > 50) {
+          throw new Error('Table number must be between 1 and 50 for dine-in orders');
         }
       }
       return true;

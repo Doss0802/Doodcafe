@@ -9,7 +9,6 @@ import {
   Utensils,
   QrCode,
   Printer,
-  ExternalLink,
   Coffee,
   Users,
   ChevronDown,
@@ -479,14 +478,33 @@ export default function AdminDashboard() {
 
 /* ── Table QR Codes Generator Component ───────────────────────────── */
 function TableQrCodesSection() {
-  const [tableCount, setTableCount] = useState(10);
+  const [tableCount, setTableCount] = useState(() => {
+    try {
+      const saved = localStorage.getItem('doodcafe_total_tables');
+      const parsed = parseInt(saved, 10);
+      return Number.isFinite(parsed) && parsed >= 1 && parsed <= 50 ? parsed : 10;
+    } catch (_) {
+      return 10;
+    }
+  });
   const productionDomain =
     typeof window !== 'undefined' && window.location?.origin
       ? window.location.origin
       : 'https://doodcafe-frontend.onrender.com';
 
-  const count = Math.max(1, Math.min(10, parseInt(tableCount, 10) || 1));
+  const count = Math.max(1, Math.min(50, parseInt(tableCount, 10) || 1));
   const tableNumbers = Array.from({ length: count }, (_, i) => i + 1);
+
+  const handleTableCountChange = (val) => {
+    setTableCount(val);
+    const parsed = parseInt(val, 10);
+    if (Number.isFinite(parsed) && parsed >= 1) {
+      const clamped = Math.min(50, parsed);
+      try {
+        localStorage.setItem('doodcafe_total_tables', String(clamped));
+      } catch (_) {}
+    }
+  };
 
   const handlePrintAll = () => {
     window.print();
@@ -552,9 +570,9 @@ function TableQrCodesSection() {
             <input
               type="number"
               min="1"
-              max="10"
+              max="50"
               value={tableCount}
-              onChange={(e) => setTableCount(e.target.value)}
+              onChange={(e) => handleTableCountChange(e.target.value)}
               className="w-16 px-2 py-1 bg-white border border-stone-300 rounded-lg text-sm font-black text-stone-900 text-center focus:outline-none focus:ring-2 focus:ring-amber-500"
             />
           </div>
@@ -618,23 +636,8 @@ function TableQrCodesSection() {
                 />
               </div>
 
-              {/* URL Preview */}
-              <span className="text-[10px] font-mono text-stone-400 mt-3 truncate max-w-full block">
-                {productionDomain}/menu?type=dinein&table={num}
-              </span>
-
               {/* Quick Actions (Screen Only) */}
-              <div className="mt-3.5 pt-3 border-t border-stone-100 w-full flex items-center justify-between text-xs adm-table-qr-print-hide">
-                <a
-                  href={qrTargetUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-stone-500 hover:text-amber-600 font-bold inline-flex items-center gap-1 text-[11px] transition"
-                  title="Test link in new tab"
-                >
-                  <ExternalLink size={12} />
-                  <span>Test Link</span>
-                </a>
+              <div className="mt-3.5 pt-3 border-t border-stone-100 w-full flex items-center justify-center text-xs adm-table-qr-print-hide">
                 <a
                   href={qrImageUrl}
                   download={`DoodCafe_Table_${num}_QR.png`}
