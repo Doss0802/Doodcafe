@@ -328,7 +328,9 @@ export default function MenuManagement() {
       const res = await axiosInstance.put(`/admin/menu/update-item/${updateId}`, fd);
       const updated = res.data?.data;
       toast.success(res.data?.message || `"${updateName}" updated!`);
-      if (updated) setItems((prev) => prev.map((i) => (i.id || i._id) === updateId ? updated : i));
+      if (updated) {
+        setItems((prev) => [updated, ...prev.filter((i) => String(i.id || i._id) !== String(updateId))]);
+      }
       setUpdateFile(null);
       setUpdatePreview('');
     } catch (err) {

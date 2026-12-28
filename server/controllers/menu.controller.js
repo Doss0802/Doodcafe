@@ -65,7 +65,7 @@ const getMenuItems = async (req, res, next) => {
           attributes: ['id', 'name', 'slug', 'icon'],
         },
       ],
-      order: [['createdAt', 'ASC'], ['id', 'ASC']],
+      order: [['updatedAt', 'DESC'], ['createdAt', 'DESC'], ['id', 'ASC']],
     });
 
     // Convert Sequelize instances to plain objects for in-memory DSA pipeline

@@ -83,7 +83,7 @@ router.get('/items', async (req, res, next) => {
   try {
     const items = await MenuItem.findAll({
       include: [{ model: Category, as: 'category', attributes: ['id', 'name', 'slug', 'icon'] }],
-      order: [['createdAt', 'ASC'], ['id', 'ASC']],
+      order: [['updatedAt', 'DESC'], ['createdAt', 'DESC'], ['id', 'ASC']],
     });
     return ApiResponse.success(res, {
       statusCode: 200,
@@ -285,8 +285,11 @@ router.put('/update-item/:id', upload.single('image'), async (req, res, next) =>
       if (cat) updateData.categoryId = cat.id;
     }
 
-    // Execute strict update query block
-    await item.update(updateData);
+    // Execute strict update query block and always bump updatedAt so edited item moves to top
+    item.set(updateData);
+    item.changed('updatedAt', true);
+    item.set('updatedAt', new Date());
+    await item.save();
 
     const reloaded = await MenuItem.findByPk(id, {
       include: [{ model: Category, as: 'category' }],

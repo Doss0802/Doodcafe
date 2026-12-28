@@ -128,31 +128,31 @@ class MenuTrie {
  * @param {string} sortBy - 'price_asc' | 'price_desc' | 'popularity' | 'prep_time' | 'name'
  * @returns {Function} Comparator function returning negative, zero, or positive
  */
-const compareByCreatedAtAndId = (a, b) =>
-  new Date(a.createdAt || 0) - new Date(b.createdAt || 0) ||
+const compareByLatestFirst = (a, b) =>
+  new Date(b.updatedAt || b.createdAt || 0) - new Date(a.updatedAt || a.createdAt || 0) ||
   String(a.id || '').localeCompare(String(b.id || ''));
 
 const getComparator = (sortBy) => {
   switch (sortBy) {
     case 'price_asc':
     case 'price-asc':
-      return (a, b) => a.price - b.price || compareByCreatedAtAndId(a, b);
+      return (a, b) => a.price - b.price || compareByLatestFirst(a, b);
     case 'price_desc':
     case 'price-desc':
-      return (a, b) => b.price - a.price || compareByCreatedAtAndId(a, b);
+      return (a, b) => b.price - a.price || compareByLatestFirst(a, b);
     case 'popularity':
       return (a, b) =>
         (b.isBestseller ? 1 : 0) - (a.isBestseller ? 1 : 0) ||
-        compareByCreatedAtAndId(a, b);
+        compareByLatestFirst(a, b);
     case 'prep_time':
-      return (a, b) => (a.preparationTime || 0) - (b.preparationTime || 0) || compareByCreatedAtAndId(a, b);
+      return (a, b) => (a.preparationTime || 0) - (b.preparationTime || 0) || compareByLatestFirst(a, b);
     case 'name':
     case 'name-asc':
-      return (a, b) => a.name.localeCompare(b.name) || compareByCreatedAtAndId(a, b);
+      return (a, b) => a.name.localeCompare(b.name) || compareByLatestFirst(a, b);
     case 'name-desc':
-      return (a, b) => b.name.localeCompare(a.name) || compareByCreatedAtAndId(a, b);
+      return (a, b) => b.name.localeCompare(a.name) || compareByLatestFirst(a, b);
     default:
-      return compareByCreatedAtAndId;
+      return compareByLatestFirst;
   }
 };
 
