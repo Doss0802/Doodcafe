@@ -5,6 +5,7 @@ import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import CartDrawer from './components/CartDrawer';
 import ContactWidget from './components/ContactWidget';
+import FloatingOrderTracker from './components/FloatingOrderTracker';
 import NewOfferPopup from './components/NewOfferPopup';
 import ServerWakeupLoader from './components/ServerWakeupLoader';
 import { ProtectedRoute } from './components/ProtectedRoute';
@@ -329,6 +330,7 @@ function App() {
             </Routes>
           </div>
           <ContactWidget />
+          <FloatingOrderTracker />
           <NewOfferPopup />
           <ConditionalFooter />
         </div>

@@ -22,6 +22,9 @@ import {
 
 // ── LocalStorage Idempotency Helpers ─────────────────────────────────────────
 const STORAGE_KEY = 'doodcafe_notified_orders';
+const inFlightBellKeys = new Set();
+const progressToastKeys = new Set();
+const toastedOrderKeys = new Set();
 
 const getNotifiedOrderKeys = () => {
   try {
@@ -82,10 +85,7 @@ export function useOrderBell(ordersInput, options = {}) {
   const seenOrderKeysRef = useRef(new Set());
   const initialSeenRef = useRef(false);
   const pendingBellOrderRef = useRef(null);
-  const inFlightBellKeysRef = useRef(new Set());
-  const toastedOrderKeysRef = useRef(new Set());
   const lastStatusByKeyRef = useRef(new Map());
-  const progressToastKeysRef = useRef(new Set());
   const lastAuthRefreshAttemptRef = useRef(0);
   const onOrderUpdateRef = useRef(onOrderUpdate);
 
@@ -98,10 +98,10 @@ export function useOrderBell(ordersInput, options = {}) {
     if (!pending) return;
 
     const pendingKey = getOrderKey(pending);
-    if (!pendingKey || inFlightBellKeysRef.current.has(pendingKey)) return;
+    if (!pendingKey || inFlightBellKeys.has(pendingKey)) return;
 
     pendingBellOrderRef.current = null;
-    inFlightBellKeysRef.current.add(pendingKey);
+    inFlightBellKeys.add(pendingKey);
     try {
       const played = await playCustomerNotificationSound(1);
       if (played) {
@@ -117,7 +117,7 @@ export function useOrderBell(ordersInput, options = {}) {
         setSoundBlocked(true);
       }
     } finally {
-      inFlightBellKeysRef.current.delete(pendingKey);
+      inFlightBellKeys.delete(pendingKey);
     }
   }, []);
 
@@ -173,8 +173,8 @@ export function useOrderBell(ordersInput, options = {}) {
     if (!orderKey) return;
 
     const dedupeKey = `${orderKey}_${status}`;
-    if (progressToastKeysRef.current.has(dedupeKey)) return;
-    progressToastKeysRef.current.add(dedupeKey);
+    if (progressToastKeys.has(dedupeKey)) return;
+    progressToastKeys.add(dedupeKey);
 
     const orderLabel =
       order.orderNumber || order.billNumber || `#${String(orderKey).slice(0, 8)}`;
@@ -198,11 +198,11 @@ export function useOrderBell(ordersInput, options = {}) {
     const orderKey = getOrderKey(order);
     if (!orderKey) return;
 
-    if (isOrderNotified(order) || inFlightBellKeysRef.current.has(orderKey)) {
+    if (isOrderNotified(order) || inFlightBellKeys.has(orderKey)) {
       return;
     }
 
-    inFlightBellKeysRef.current.add(orderKey);
+    inFlightBellKeys.add(orderKey);
     try {
       const played = await playCustomerNotificationSound(1);
 
@@ -228,8 +228,8 @@ export function useOrderBell(ordersInput, options = {}) {
       }
 
       // Vibrate & toast once per order even if autoplay was blocked
-      if (!toastedOrderKeysRef.current.has(orderKey)) {
-        toastedOrderKeysRef.current.add(orderKey);
+      if (!toastedOrderKeys.has(orderKey)) {
+        toastedOrderKeys.add(orderKey);
         try {
           if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
             navigator.vibrate([200, 100, 200]);
@@ -238,12 +238,13 @@ export function useOrderBell(ordersInput, options = {}) {
 
         const toastMsg = getOrderCompletedToastMessage(order);
         toast.success(toastMsg, {
+          id: `order-completed-${orderKey}`,
           duration: 6000,
           icon: '🔔',
         });
       }
     } finally {
-      inFlightBellKeysRef.current.delete(orderKey);
+      inFlightBellKeys.delete(orderKey);
     }
   }, []);
 
