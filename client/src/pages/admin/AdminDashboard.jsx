@@ -12,6 +12,7 @@ import {
   ExternalLink,
   Coffee,
   Users,
+  ChevronDown,
 } from 'lucide-react';
 import axiosInstance from '../../api/axiosInstance';
 import { connectAdminSocket } from './adminSocket';
@@ -356,27 +357,25 @@ export default function AdminDashboard() {
             <div className="adm-kpi-icon-wrap" style={{ background: '#FEF3C7', color: '#D97706' }}>
               <DollarSign size={20} />
             </div>
-            <div style={{ flex: 1 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div className="flex items-center justify-between gap-2 mb-1">
                 <p className="adm-kpi-label" style={{ margin: 0 }}>{currentPeriodLabel}</p>
-                <div style={{ display: 'flex', gap: 4 }}>
-                  {[
-                    { key: 'daily', label: '1D' },
-                    { key: 'weekly', label: '7D' },
-                    { key: 'monthly', label: '30D' },
-                  ].map((btn) => (
-                    <button
-                      key={btn.key}
-                      className={`clay-btn text-xs px-2.5 py-1 min-h-[28px] ${
-                        salesPeriod === btn.key
-                          ? 'clay-gold clay-active text-stone-900 font-bold'
-                          : 'clay-light text-stone-600 font-semibold'
-                      }`}
-                      onClick={() => setSalesPeriod(btn.key)}
-                    >
-                      {btn.label}
-                    </button>
-                  ))}
+                <div className="relative inline-flex items-center shrink-0">
+                  <select
+                    aria-label="Sales period"
+                    value={salesPeriod}
+                    onChange={(e) => setSalesPeriod(e.target.value)}
+                    className="appearance-none bg-[#FAF6F0] hover:bg-[#F3ECE1] text-[#5C4033] font-semibold text-xs px-2.5 py-1 pr-6 rounded-full border border-[#E8DDD0] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/40 cursor-pointer shrink-0"
+                  >
+                    <option value="daily">1D</option>
+                    <option value="weekly">7D</option>
+                    <option value="monthly">30D</option>
+                  </select>
+                  <ChevronDown
+                    size={13}
+                    className="pointer-events-none absolute right-2 text-[#5C4033]"
+                    aria-hidden="true"
+                  />
                 </div>
               </div>
               <p className="adm-kpi-val">₹{currentSalesAmount.toLocaleString('en-IN')}</p>
