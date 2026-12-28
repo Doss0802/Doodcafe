@@ -6,7 +6,7 @@ const User = require('../models/User');
 const PushSubscription = require('../models/PushSubscription');
 const ApiResponse = require('../utils/ApiResponse');
 const { emitOrderStatusUpdate } = require('./admin.socket');
-const { notifyCustomerOrderCompleted } = require('../services/push');
+const { notifyCustomerOrderCompleted, notifyCustomerOrderProgress } = require('../services/push');
 
 /**
  * ─── 1. Comprehensive Revenue & Profit/Loss Trends (Daily, Weekly, Monthly) ───
@@ -249,6 +249,7 @@ const updateOrderStatus = async (req, res, next) => {
 
     try {
       notifyCustomerOrderCompleted(orderJson, oldStatus);
+      notifyCustomerOrderProgress(orderJson, oldStatus);
     } catch (_) {}
 
     return ApiResponse.success(res, {

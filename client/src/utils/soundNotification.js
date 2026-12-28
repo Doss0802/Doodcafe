@@ -469,8 +469,23 @@ export const notifyOrderEvent = ({
 if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('message', (event) => {
     if (event.data && event.data.type === 'push') {
-      const { orderId, kind, title, body } = event.data;
+      const { orderId, kind, title, body, silent } = event.data;
       const message = body || title || 'New order alert';
+
+      if (silent || kind === 'status_progress') {
+        debugBellLog('sw_push_silent_skipped', {
+          orderId,
+          kind: kind || 'status_progress',
+        });
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(
+            new CustomEvent('doodcafe_push_event', {
+              detail: event.data,
+            })
+          );
+        }
+        return;
+      }
 
       const triggered = notifyOrderEvent({
         orderId,

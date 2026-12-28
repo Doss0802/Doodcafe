@@ -257,6 +257,51 @@ const notifyCustomerOrderCompleted = async (order, previousStatus = null) => {
 };
 
 /**
+ * Send a silent Web Push progress update to a customer when their order
+ * enters 'preparing' or 'ready' (no sound/vibration; completion uses notifyCustomerOrderCompleted).
+ * @param {object} order - Order record or plain JSON
+ * @param {string} previousStatus - Previous order status
+ */
+const notifyCustomerOrderProgress = async (order, previousStatus) => {
+  if (!pushEnabled || !order || !order.userId) return;
+  const newStatus = String(order.status || '').toLowerCase();
+  const prev = String(previousStatus || '').toLowerCase();
+  if (newStatus === prev) return;
+  if (newStatus !== 'preparing' && newStatus !== 'ready') return;
+
+  const orderLabel = order.orderNumber || order.billNumber || `#${String(order.id).slice(0, 8)}`;
+  const isPreparing = newStatus === 'preparing';
+
+  const payload = {
+    title: isPreparing ? 'Dood Cafe — Preparing Your Order' : 'Dood Cafe — Order Ready',
+    body: isPreparing
+      ? `Order #${orderLabel} is now being prepared in the kitchen!`
+      : `Order #${orderLabel} is ready for pickup!`,
+    icon: '/icon-192.png',
+    badge: '/badge-96.png',
+    tag: `customer-order-${order.id}-${newStatus}`,
+    silent: true,
+    url: '/orders',
+    orderId: order.id,
+    orderType: order.orderType || '',
+    kind: 'status_progress',
+    data: {
+      url: '/orders',
+      orderId: order.id,
+      kind: 'status_progress',
+      status: newStatus,
+      silent: true,
+    },
+  };
+
+  try {
+    await sendToUser(order.userId, payload, order.id);
+  } catch (err) {
+    logger.warn(`[Push] notifyCustomerOrderProgress failed: ${err.message}`);
+  }
+};
+
+/**
  * Notify a logged-in customer when their event booking is cancelled by the cafe,
  * including the cancellation reason in the notification body.
  */
@@ -411,6 +456,7 @@ module.exports = {
   notifyStaffNewOrder,
   notifyStaffOrderCancelled,
   notifyCustomerOrderCompleted,
+  notifyCustomerOrderProgress,
   notifyCustomerEventCancelled,
   notifyAdminNewEventBooking,
   notifyCustomerEventReminder,

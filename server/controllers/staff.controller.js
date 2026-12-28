@@ -3,7 +3,7 @@ const Order = require('../models/Order');
 const User = require('../models/User');
 const ApiResponse = require('../utils/ApiResponse');
 const { emitOrderStatusUpdate } = require('../admin/admin.socket');
-const { notifyCustomerOrderCompleted } = require('../services/push');
+const { notifyCustomerOrderCompleted, notifyCustomerOrderProgress } = require('../services/push');
 
 const ACTIVE_STATUSES = ['pending', 'confirmed', 'preparing', 'ready'];
 const COMPLETED_STATUSES = ['delivered', 'handed_over'];
@@ -566,6 +566,7 @@ const updateStaffOrderStatus = async (req, res, next) => {
 
     try {
       notifyCustomerOrderCompleted(plain, oldStatus);
+      notifyCustomerOrderProgress(plain, oldStatus);
     } catch (_) {}
 
     return ApiResponse.success(res, {

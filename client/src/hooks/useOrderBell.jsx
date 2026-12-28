@@ -84,6 +84,8 @@ export function useOrderBell(ordersInput, options = {}) {
   const pendingBellOrderRef = useRef(null);
   const inFlightBellKeysRef = useRef(new Set());
   const toastedOrderKeysRef = useRef(new Set());
+  const lastStatusByKeyRef = useRef(new Map());
+  const progressToastKeysRef = useRef(new Set());
   const lastAuthRefreshAttemptRef = useRef(0);
   const onOrderUpdateRef = useRef(onOrderUpdate);
 
@@ -161,6 +163,33 @@ export function useOrderBell(ordersInput, options = {}) {
     };
   }, [enableSound, replayPendingBell]);
 
+  // Silent in-app toast for intermediate order progress ('preparing' / 'ready')
+  const triggerProgressToast = useCallback((order) => {
+    if (!order) return;
+    const status = String(order.status || '').toLowerCase();
+    if (status !== 'preparing' && status !== 'ready') return;
+
+    const orderKey = getOrderKey(order);
+    if (!orderKey) return;
+
+    const dedupeKey = `${orderKey}_${status}`;
+    if (progressToastKeysRef.current.has(dedupeKey)) return;
+    progressToastKeysRef.current.add(dedupeKey);
+
+    const orderLabel =
+      order.orderNumber || order.billNumber || `#${String(orderKey).slice(0, 8)}`;
+    const message =
+      status === 'preparing'
+        ? `Order #${orderLabel} is being prepared!`
+        : `Order #${orderLabel} is ready for pickup!`;
+
+    toast(message, {
+      id: `order-progress-${dedupeKey}`,
+      duration: 4500,
+      icon: status === 'preparing' ? '👨‍🍳' : '🍽️',
+    });
+  }, []);
+
   // Dispatch full notification sequence: playBellSound BEFORE recording notified/dedupe
   const triggerOrderNotification = useCallback(async (order) => {
     if (!order) return;
@@ -231,7 +260,10 @@ export function useOrderBell(ordersInput, options = {}) {
       list.forEach((ord) => {
         if (!ord) return;
         const key = getOrderKey(ord);
-        if (key) seenOrderKeysRef.current.add(key);
+        if (key) {
+          seenOrderKeysRef.current.add(key);
+          lastStatusByKeyRef.current.set(key, String(ord.status || '').toLowerCase());
+        }
         if (isNotificationStatus(ord.status)) {
           if (key) initialCompletedIdsRef.current.add(key);
           recordOrderNotified(ord);
@@ -242,7 +274,7 @@ export function useOrderBell(ordersInput, options = {}) {
       return;
     }
 
-    // Subsequent updates: check for own orders newly transitioned to completed
+    // Subsequent updates: check for own orders newly transitioned to preparing/ready (silent) or completed (sound)
     list.forEach((ord) => {
       if (!ord) return;
       const key = getOrderKey(ord);
@@ -254,6 +286,10 @@ export function useOrderBell(ordersInput, options = {}) {
         return;
       }
 
+      const currStatus = String(ord.status || '').toLowerCase();
+      const prevStatus = lastStatusByKeyRef.current.get(key);
+      lastStatusByKeyRef.current.set(key, currStatus);
+
       // First sight of an order (e.g. MyOrders pagination or tracking navigation) already completed
       if (!seenOrderKeysRef.current.has(key)) {
         seenOrderKeysRef.current.add(key);
@@ -263,6 +299,10 @@ export function useOrderBell(ordersInput, options = {}) {
           debugBellLog('skipped_completed_on_first_sight', { orderId: key, status: ord.status });
           return;
         }
+      }
+
+      if (prevStatus && prevStatus !== currStatus && (currStatus === 'preparing' || currStatus === 'ready')) {
+        triggerProgressToast(ord);
       }
 
       if (!isNotificationStatus(ord.status)) return;
@@ -279,7 +319,7 @@ export function useOrderBell(ordersInput, options = {}) {
 
       triggerOrderNotification(ord);
     });
-  }, [ordersInput, currentUserId, triggerOrderNotification]);
+  }, [ordersInput, currentUserId, triggerOrderNotification, triggerProgressToast]);
 
   // Real-time customer Socket.io listener (/customer namespace) with dynamic JWT auth & refresh
   useEffect(() => {
@@ -363,6 +403,11 @@ export function useOrderBell(ordersInput, options = {}) {
         !isOrderNotified(payload)
       ) {
         triggerOrderNotification(payload);
+      } else {
+        const nextStatus = String(payload.status || '').toLowerCase();
+        if (nextStatus === 'preparing' || nextStatus === 'ready') {
+          triggerProgressToast(payload);
+        }
       }
     };
 
@@ -381,7 +426,7 @@ export function useOrderBell(ordersInput, options = {}) {
       window.removeEventListener('doodcafe:token-refreshed', handleTokenRefreshed);
       socket.disconnect();
     };
-  }, [orderId, currentUserId, accessToken, triggerOrderNotification]);
+  }, [orderId, currentUserId, accessToken, triggerOrderNotification, triggerProgressToast]);
 
   // Convenience component renderer for the sound banner
   const BannerComponent = useCallback(() => {

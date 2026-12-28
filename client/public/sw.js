@@ -82,6 +82,7 @@ self.addEventListener('push', (event) => {
   const orderId = data.orderId || data.id || '';
   const orderType = data.orderType || '';
   const kind = data.kind || 'alert';
+  const isSilent = Boolean(data.silent || (data.data && data.data.silent));
   const tag = data.tag || (orderId ? `${orderId}-${kind}` : 'doodcafe-order-alert');
   const url = data.url || (data.data && data.data.url) || '/';
 
@@ -89,8 +90,7 @@ self.addEventListener('push', (event) => {
     body,
     icon: data.icon || '/icon-192.png',
     badge: data.badge || '/badge-96.png',
-    vibrate: [200, 100, 200],
-    requireInteraction: true,
+    ...(isSilent ? { silent: true } : { vibrate: [200, 100, 200], requireInteraction: true }),
     tag,
     renotify: true,
     data: {
@@ -98,6 +98,7 @@ self.addEventListener('push', (event) => {
       orderId,
       orderType,
       kind,
+      silent: isSilent,
     },
   };
 
@@ -109,8 +110,9 @@ self.addEventListener('push', (event) => {
       self.registration
         .showNotification(title, {
           body: options.body,
-          vibrate: options.vibrate,
-          requireInteraction: options.requireInteraction,
+          ...(isSilent
+            ? { silent: true }
+            : { vibrate: options.vibrate, requireInteraction: options.requireInteraction }),
           tag: options.tag,
           renotify: true,
           data: options.data,
@@ -128,6 +130,7 @@ self.addEventListener('push', (event) => {
           orderId,
           orderType,
           kind,
+          silent: isSilent,
           title,
           body: options.body,
           url,
