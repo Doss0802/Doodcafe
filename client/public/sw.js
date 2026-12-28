@@ -82,22 +82,24 @@ self.addEventListener('push', (event) => {
   const orderId = data.orderId || data.id || '';
   const orderType = data.orderType || '';
   const kind = data.kind || 'alert';
+  const status = data.status || (data.data && data.data.status) || kind;
   const isSilent = Boolean(data.silent || (data.data && data.data.silent));
-  const tag = data.tag || (orderId ? `${orderId}-${kind}` : 'doodcafe-order-alert');
+  const tag = orderId ? `doodcafe-${orderId}-${status}` : (data.tag || 'doodcafe-order-alert');
   const url = data.url || (data.data && data.data.url) || '/';
 
   const options = {
     body,
     icon: data.icon || '/icon-192.png',
     badge: data.badge || '/badge-96.png',
-    ...(isSilent ? { silent: true } : { vibrate: [200, 100, 200], requireInteraction: true }),
+    ...(isSilent ? { silent: true } : { vibrate: [250, 100, 250], requireInteraction: true }),
     tag,
-    renotify: true,
+    renotify: !isSilent,
     data: {
       url,
       orderId,
       orderType,
       kind,
+      status,
       silent: isSilent,
     },
   };
@@ -114,7 +116,7 @@ self.addEventListener('push', (event) => {
             ? { silent: true }
             : { vibrate: options.vibrate, requireInteraction: options.requireInteraction }),
           tag: options.tag,
-          renotify: true,
+          renotify: !isSilent,
           data: options.data,
         })
         .catch(() => {})
