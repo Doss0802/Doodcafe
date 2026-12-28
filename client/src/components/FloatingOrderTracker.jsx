@@ -166,7 +166,7 @@ export default function FloatingOrderTracker() {
       role="status"
       aria-live="polite"
       onClick={() => navigate('/orders')}
-      className={`fixed bottom-24 right-4 z-40 flex items-center gap-2.5 max-w-[calc(100vw-2rem)] pl-3.5 pr-2 py-2.5 rounded-full cursor-pointer select-none shadow-xl transition-all duration-300 hover:scale-[1.02] active:scale-[0.98] border ${
+      className={`fixed bottom-28 right-4 z-40 flex items-center gap-2.5 max-w-[calc(100vw-2rem)] pl-3.5 pr-2 py-2.5 rounded-full cursor-pointer select-none shadow-xl transition-all duration-300 hover:scale-[1.02] active:scale-[0.98] border ${
         isCompleted
           ? 'bg-gradient-to-r from-[#2C1E16] to-[#1B3B2B] text-[#FAF6F0] border-[#10B981]/60'
           : 'bg-[#2C1E16] text-[#FAF6F0] border-[#D4A017]/60'
