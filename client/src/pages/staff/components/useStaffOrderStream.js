@@ -84,11 +84,31 @@ export function useStaffOrderStream({
       const data = res?.data?.data?.orders || res?.data?.data;
       applyFetchedOrders(data);
     } catch (err) {
-      // Fallback: fetch staff orders directly
+      // Fallback: fetch takeaway, dine-in, and delivery staff orders in parallel and merge
       try {
-        const staffRes = await axiosInstance.get('/staff/orders?type=takeaway&status=all');
-        const items = staffRes?.data?.data;
-        applyFetchedOrders(items);
+        const results = await Promise.allSettled([
+          axiosInstance.get('/staff/orders?type=takeaway&status=all'),
+          axiosInstance.get('/staff/orders?type=dine-in&status=all'),
+          axiosInstance.get('/staff/orders?type=delivery&status=all'),
+        ]);
+        const mergedMap = new Map();
+        for (const r of results) {
+          if (r.status === 'fulfilled') {
+            const list = r.value?.data?.data;
+            if (Array.isArray(list)) {
+              for (const ord of list) {
+                const key = String(ord?.id || ord?._id || '');
+                if (key && !mergedMap.has(key)) {
+                  mergedMap.set(key, ord);
+                }
+              }
+            }
+          }
+        }
+        const merged = Array.from(mergedMap.values()).sort(
+          (a, b) => new Date(b?.createdAt || 0) - new Date(a?.createdAt || 0)
+        );
+        applyFetchedOrders(merged);
       } catch (_fallbackErr) {
         if (!isSilent) {
           console.error('[useStaffOrderStream] Error loading orders:', err);
@@ -146,6 +166,7 @@ export function useStaffOrderStream({
         if (onNewOrderRef.current) {
           onNewOrderRef.current(freshOrder);
         }
+        fetchOrders(true);
       },
       onStatusUpdate: (updatedPayload) => {
         if (!updatedPayload) return;

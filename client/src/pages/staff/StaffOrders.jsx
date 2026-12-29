@@ -281,6 +281,9 @@ export default function StaffOrders() {
       }
 
       fetchOrders(true);
+      if (refetchLiveOrdersRef.current) {
+        refetchLiveOrdersRef.current(true);
+      }
     },
     onStatusUpdate: (updatedPayload) => {
       if (updatedPayload && typeof updatedPayload === 'object') {
@@ -307,6 +310,9 @@ export default function StaffOrders() {
         }
       }
       fetchOrders(true);
+      if (refetchLiveOrdersRef.current) {
+        refetchLiveOrdersRef.current(true);
+      }
     },
   });
 
