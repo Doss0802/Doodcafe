@@ -130,9 +130,9 @@ export default function StaffOrders() {
   useEffect(() => {
     if (typeof navigator !== 'undefined') {
       if ('setAppBadge' in navigator && totalUnseen > 0) {
-        navigator.setAppBadge(totalUnseen).catch(() => {});
+        navigator.setAppBadge(totalUnseen).catch(() => { });
       } else if ('clearAppBadge' in navigator && totalUnseen === 0) {
-        navigator.clearAppBadge().catch(() => {});
+        navigator.clearAppBadge().catch(() => { });
       }
     }
 
@@ -152,7 +152,7 @@ export default function StaffOrders() {
         })
       );
       if (typeof navigator !== 'undefined' && 'clearAppBadge' in navigator) {
-        navigator.clearAppBadge().catch(() => {});
+        navigator.clearAppBadge().catch(() => { });
       }
     };
   }, []);
@@ -303,7 +303,7 @@ export default function StaffOrders() {
             const orderNum =
               updatedPayload.billNumber ||
               (updatedPayload.orderNumber ? `ORD-${updatedPayload.orderNumber}` : String(updatedId).slice(-5));
-            playBellSound(1).catch(() => {});
+            playBellSound(1).catch(() => { });
             toast.error(`Order #${orderNum} was cancelled by customer`, {
               icon: '⚠️',
               duration: 6000,
@@ -565,11 +565,10 @@ export default function StaffOrders() {
             </h1>
             {/* WebSocket Live Indicator */}
             <div
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${
-                isSocketLive
-                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                  : 'bg-amber-50 text-amber-700 border-amber-200'
-              }`}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${isSocketLive
+                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                : 'bg-amber-50 text-amber-700 border-amber-200'
+                }`}
             >
               <Radio size={12} className={isSocketLive ? 'animate-pulse text-emerald-600' : 'text-amber-600'} />
               <span className="hidden sm:inline">{isSocketLive ? 'Live Sync' : 'Polling (10s)'}</span>
@@ -618,18 +617,16 @@ export default function StaffOrders() {
           <button
             type="button"
             onClick={() => handleTabChange('takeaway')}
-            className={`flex-1 py-2.5 px-3 min-h-[44px] rounded-xl font-bold text-sm flex items-center justify-center gap-2 clay-btn ${
-              activeTab === 'takeaway'
-                ? 'clay-gold clay-active text-stone-900'
-                : 'clay-light text-stone-600'
-            }`}
+            className={`flex-1 py-2.5 px-3 min-h-[44px] rounded-xl font-bold text-sm flex items-center justify-center gap-2 clay-btn ${activeTab === 'takeaway'
+              ? 'clay-gold clay-active text-stone-900'
+              : 'clay-light text-stone-600'
+              }`}
           >
             <Package size={17} />
             <span>Takeaway</span>
             <span
-              className={`text-xs px-2 py-0.5 rounded-full font-extrabold ${
-                activeTab === 'takeaway' ? 'bg-amber-600 text-amber-100' : 'bg-stone-300 text-stone-700'
-              }`}
+              className={`text-xs px-2 py-0.5 rounded-full font-extrabold ${activeTab === 'takeaway' ? 'bg-amber-600 text-amber-100' : 'bg-stone-300 text-stone-700'
+                }`}
             >
               {pendingTakeawayCount}
             </span>
@@ -643,18 +640,16 @@ export default function StaffOrders() {
           <button
             type="button"
             onClick={() => handleTabChange('dine-in')}
-            className={`flex-1 py-2.5 px-3 min-h-[44px] rounded-xl font-bold text-sm flex items-center justify-center gap-2 clay-btn ${
-              activeTab === 'dine-in'
-                ? 'clay-gold clay-active text-stone-900'
-                : 'clay-light text-stone-600'
-            }`}
+            className={`flex-1 py-2.5 px-3 min-h-[44px] rounded-xl font-bold text-sm flex items-center justify-center gap-2 clay-btn ${activeTab === 'dine-in'
+              ? 'clay-gold clay-active text-stone-900'
+              : 'clay-light text-stone-600'
+              }`}
           >
             <UtensilsCrossed size={17} />
             <span>Dine-in</span>
             <span
-              className={`text-xs px-2 py-0.5 rounded-full font-extrabold ${
-                activeTab === 'dine-in' ? 'bg-amber-600 text-amber-100' : 'bg-stone-300 text-stone-700'
-              }`}
+              className={`text-xs px-2 py-0.5 rounded-full font-extrabold ${activeTab === 'dine-in' ? 'bg-amber-600 text-amber-100' : 'bg-stone-300 text-stone-700'
+                }`}
             >
               {pendingDineInCount}
             </span>
@@ -668,18 +663,16 @@ export default function StaffOrders() {
           <button
             type="button"
             onClick={() => handleTabChange('kitchen')}
-            className={`flex-1 py-2.5 px-3 min-h-[44px] rounded-xl font-bold text-sm flex items-center justify-center gap-2 clay-btn ${
-              activeTab === 'kitchen'
-                ? 'clay-gold clay-active text-stone-900'
-                : 'clay-light text-stone-600'
-            }`}
+            className={`flex-1 py-2.5 px-3 min-h-[44px] rounded-xl font-bold text-sm flex items-center justify-center gap-2 clay-btn ${activeTab === 'kitchen'
+              ? 'clay-gold clay-active text-stone-900'
+              : 'clay-light text-stone-600'
+              }`}
           >
             <ChefHat size={17} />
             <span>Online Order</span>
             <span
-              className={`text-xs px-2 py-0.5 rounded-full font-extrabold ${
-                activeTab === 'kitchen' ? 'bg-amber-600 text-amber-100' : 'bg-stone-300 text-stone-700'
-              }`}
+              className={`text-xs px-2 py-0.5 rounded-full font-extrabold ${activeTab === 'kitchen' ? 'bg-amber-600 text-amber-100' : 'bg-stone-300 text-stone-700'
+                }`}
             >
               {pendingDeliveryCount}
             </span>
@@ -704,11 +697,10 @@ export default function StaffOrders() {
                     key={mode}
                     type="button"
                     onClick={() => setTabViewMode((prev) => ({ ...prev, takeaway: mode }))}
-                    className={`min-h-[36px] px-4 py-1.5 rounded-lg text-xs font-extrabold capitalize transition cursor-pointer ${
-                      tabViewMode.takeaway === mode
-                        ? 'bg-white text-stone-900 shadow-xs'
-                        : 'text-stone-600 hover:text-stone-900'
-                    }`}
+                    className={`min-h-[36px] px-4 py-1.5 rounded-lg text-xs font-extrabold capitalize transition cursor-pointer ${tabViewMode.takeaway === mode
+                      ? 'bg-white text-stone-900 shadow-xs'
+                      : 'text-stone-600 hover:text-stone-900'
+                      }`}
                   >
                     {mode}
                   </button>
@@ -718,129 +710,221 @@ export default function StaffOrders() {
               {tabViewMode.takeaway === 'history' ? (
                 <OrderHistory orderType="takeaway" title="Takeaway Order History" />
               ) : (
-            <div className="space-y-6">
-                {/* 1. Sticky Bill Number Lookup Card */}
-                <div className="sticky top-0 z-10 bg-stone-50 pt-2 pb-3 -mx-4 px-4">
-                  <Card className="p-4 sm:p-6 border-amber-200 bg-gradient-to-b from-amber-50/40 via-white to-white shadow-sm">
-                    <div className="max-w-3xl">
-                      <div className="flex items-center gap-2 mb-2">
-                        <div className="w-7 h-7 rounded-lg bg-amber-500/10 text-amber-600 flex items-center justify-center font-bold">
-                          <Search size={16} />
-                        </div>
-                        <h2 className="text-base sm:text-lg md:text-xl font-bold text-stone-900">
-                          Verify Customer Bill Number
-                        </h2>
-                      </div>
-                      <p className="text-stone-600 text-xs sm:text-sm mb-3">
-                        Enter bill or order number to pull the verified ticket and hand over the parcel.
-                      </p>
-
-                      <form onSubmit={handleSearchBill} className="flex flex-col sm:flex-row gap-2.5">
-                        <div className="relative flex-1">
-                          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400" size={18} />
-                          <input
-                            ref={searchInputRef}
-                            type="text"
-                            id="staff-bill-search-input"
-                            value={searchBillQuery}
-                            onChange={(e) => setSearchBillQuery(e.target.value)}
-                            placeholder="e.g. ORD-1001 or 1001"
-                            className="w-full pl-10 pr-9 py-3 rounded-xl border-2 border-stone-300 bg-white text-stone-900 text-base font-bold tracking-wide placeholder-stone-400 shadow-sm focus:outline-none focus:ring-4 focus:ring-amber-500/20 focus:border-amber-500 transition"
-                          />
-                          {searchBillQuery && (
-                            <button
-                              type="button"
-                              onClick={handleClearSearch}
-                              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-stone-400 hover:text-stone-700 transition"
-                              title="Clear search"
-                            >
-                              <X size={16} />
-                            </button>
-                          )}
-                        </div>
-                        <button
-                          type="submit"
-                          disabled={searchLoading || !searchBillQuery.trim()}
-                          className="clay-btn clay-gold px-5 py-3 min-h-[48px] font-bold text-sm sm:text-base disabled:opacity-50 flex items-center justify-center gap-2 sm:min-w-[140px]"
-                        >
-                          {searchLoading ? (
-                            <span className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                          ) : (
-                            <>
-                              <ShieldCheck size={18} />
-                              <span>Verify Bill</span>
-                            </>
-                          )}
-                        </button>
-                      </form>
-
-                      {/* Not Found Alert */}
-                      {searchError && (
-                        <div className="mt-3 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 flex items-start gap-2.5 animate-fadeIn">
-                          <AlertCircle className="text-rose-500 mt-0.5 flex-shrink-0" size={16} />
-                          <div>
-                            <h4 className="font-bold text-xs sm:text-sm">Order Verification Failed</h4>
-                            <p className="text-xs text-rose-700 mt-0.5">{searchError}</p>
+                <div className="space-y-6">
+                  {/* 1. Sticky Bill Number Lookup Card */}
+                  <div className="sticky top-0 z-10 bg-stone-50 pt-2 pb-3 -mx-4 px-4">
+                    <Card className="p-4 sm:p-6 border-amber-200 bg-gradient-to-b from-amber-50/40 via-white to-white shadow-sm">
+                      <div className="max-w-3xl">
+                        <div className="flex items-center gap-2 mb-2">
+                          <div className="w-7 h-7 rounded-lg bg-amber-500/10 text-amber-600 flex items-center justify-center font-bold">
+                            <Search size={16} />
                           </div>
+                          <h2 className="text-base sm:text-lg md:text-xl font-bold text-stone-900">
+                            Verify Customer Bill Number
+                          </h2>
+                        </div>
+                        <p className="text-stone-600 text-xs sm:text-sm mb-3">
+                          Enter bill or order number to pull the verified ticket and hand over the parcel.
+                        </p>
+
+                        <form onSubmit={handleSearchBill} className="flex flex-col sm:flex-row gap-2.5">
+                          <div className="relative flex-1">
+                            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400" size={18} />
+                            <input
+                              ref={searchInputRef}
+                              type="text"
+                              id="staff-bill-search-input"
+                              value={searchBillQuery}
+                              onChange={(e) => setSearchBillQuery(e.target.value)}
+                              placeholder="e.g. ORD-1001 or 1001"
+                              className="w-full pl-10 pr-9 py-3 rounded-xl border-2 border-stone-300 bg-white text-stone-900 text-base font-bold tracking-wide placeholder-stone-400 shadow-sm focus:outline-none focus:ring-4 focus:ring-amber-500/20 focus:border-amber-500 transition"
+                            />
+                            {searchBillQuery && (
+                              <button
+                                type="button"
+                                onClick={handleClearSearch}
+                                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-stone-400 hover:text-stone-700 transition"
+                                title="Clear search"
+                              >
+                                <X size={16} />
+                              </button>
+                            )}
+                          </div>
+                          <button
+                            type="submit"
+                            disabled={searchLoading || !searchBillQuery.trim()}
+                            className="clay-btn clay-gold px-5 py-3 min-h-[48px] font-bold text-sm sm:text-base disabled:opacity-50 flex items-center justify-center gap-2 sm:min-w-[140px]"
+                          >
+                            {searchLoading ? (
+                              <span className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                            ) : (
+                              <>
+                                <ShieldCheck size={18} />
+                                <span>Verify Bill</span>
+                              </>
+                            )}
+                          </button>
+                        </form>
+
+                        {/* Not Found Alert */}
+                        {searchError && (
+                          <div className="mt-3 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 flex items-start gap-2.5 animate-fadeIn">
+                            <AlertCircle className="text-rose-500 mt-0.5 flex-shrink-0" size={16} />
+                            <div>
+                              <h4 className="font-bold text-xs sm:text-sm">Order Verification Failed</h4>
+                              <p className="text-xs text-rose-700 mt-0.5">{searchError}</p>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Search Result Detail Card */}
+                      {searchedOrder && (
+                        <div className="mt-4 pt-4 border-t border-stone-200 animate-fadeIn">
+                          <div className="flex items-center justify-between mb-3">
+                            <span className="text-xs font-bold text-stone-400 uppercase tracking-wider">
+                              Verified Result Ticket
+                            </span>
+                            <button
+                              onClick={handleClearSearch}
+                              className="text-xs font-semibold text-stone-500 hover:text-stone-900"
+                            >
+                              Close Card
+                            </button>
+                          </div>
+                          <TakeawayOrderCard
+                            order={searchedOrder}
+                            isHighlighted={true}
+                            onStartHandover={setConfirmingHandoverOrder}
+                            onMarkPaid={handleMarkPaid}
+                            actionLoadingPaidId={actionLoadingPaidId}
+                            onStatusChange={handleTakeawayStatusChange}
+                            statusLoadingId={takeawayStatusLoadingId}
+                            onViewBill={(ord) => setBillModalOrder({ ...ord, orderType: ord.orderType || 'takeaway' })}
+                            onPrintKot={handlePrintKot}
+                          />
                         </div>
                       )}
+                    </Card>
+                  </div>
+
+                  {/* 2. Today's Takeaway Orders List */}
+                  <div className="space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <h3 className="text-lg sm:text-xl font-bold text-stone-900">Today's Takeaway Orders</h3>
+                        <p className="text-stone-500 text-xs mt-0.5">
+                          Orders placed today for counter pickup (newest first)
+                        </p>
+                      </div>
+
+                      {/* Filter Chips: horizontal scrollable with snap */}
+                      <div className="flex overflow-x-auto gap-2 pb-1 snap-x no-scrollbar">
+                        {[
+                          { key: 'pending', label: 'Pending Handover' },
+                          { key: 'handed_over', label: 'Handed Over' },
+                          { key: 'all', label: 'All Today' },
+                        ].map((f) => (
+                          <button
+                            key={f.key}
+                            onClick={() => setTakeawayFilter(f.key)}
+                            className={`snap-start flex-shrink-0 min-h-[44px] flex items-center px-4 py-2 rounded-full text-sm font-semibold transition clay-btn ${takeawayFilter === f.key
+                              ? 'clay-dark clay-active'
+                              : 'clay-light'
+                              }`}
+                          >
+                            {f.label}
+                          </button>
+                        ))}
+                      </div>
                     </div>
 
-                    {/* Search Result Detail Card */}
-                    {searchedOrder && (
-                      <div className="mt-4 pt-4 border-t border-stone-200 animate-fadeIn">
-                        <div className="flex items-center justify-between mb-3">
-                          <span className="text-xs font-bold text-stone-400 uppercase tracking-wider">
-                            Verified Result Ticket
-                          </span>
-                          <button
-                            onClick={handleClearSearch}
-                            className="text-xs font-semibold text-stone-500 hover:text-stone-900"
-                          >
-                            Close Card
-                          </button>
-                        </div>
-                        <TakeawayOrderCard
-                          order={searchedOrder}
-                          isHighlighted={true}
-                          onStartHandover={setConfirmingHandoverOrder}
-                          onMarkPaid={handleMarkPaid}
-                          actionLoadingPaidId={actionLoadingPaidId}
-                          onStatusChange={handleTakeawayStatusChange}
-                          statusLoadingId={takeawayStatusLoadingId}
-                          onViewBill={(ord) => setBillModalOrder({ ...ord, orderType: ord.orderType || 'takeaway' })}
-                          onPrintKot={handlePrintKot}
-                        />
+                    {loading ? (
+                      <div className="py-20 text-center">
+                        <span className="w-8 h-8 border-3 border-amber-500 border-t-transparent rounded-full animate-spin inline-block mb-3" />
+                        <p className="text-stone-500 text-sm font-medium">Loading takeaway orders…</p>
+                      </div>
+                    ) : displayedTakeawayOrders.length === 0 ? (
+                      <Card className="p-10 text-center text-stone-500">
+                        <ShoppingBag size={36} className="mx-auto mb-3 text-stone-400 stroke-1" />
+                        <h4 className="font-bold text-base text-stone-700">No Takeaway Orders</h4>
+                        <p className="text-xs text-stone-400 mt-1 max-w-sm mx-auto">
+                          No takeaway orders matching this filter were placed today.
+                        </p>
+                      </Card>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+                        {displayedTakeawayOrders.map((ord) => (
+                          <TakeawayOrderCard
+                            key={ord.id || ord._id}
+                            order={ord}
+                            onStartHandover={setConfirmingHandoverOrder}
+                            onMarkPaid={handleMarkPaid}
+                            actionLoadingPaidId={actionLoadingPaidId}
+                            onStatusChange={handleTakeawayStatusChange}
+                            statusLoadingId={takeawayStatusLoadingId}
+                            onViewBill={(o) => setBillModalOrder({ ...o, orderType: o.orderType || 'takeaway' })}
+                            onPrintKot={handlePrintKot}
+                          />
+                        ))}
                       </div>
                     )}
-                  </Card>
+                  </div>
                 </div>
+              )}
+            </div>
+          )}
 
-                {/* 2. Today's Takeaway Orders List */}
-                <div className="space-y-4">
+          {/* ═══════════════════════════════════════════════════════════════
+                TAB 2: DINE-IN (Live Customer Orders & Payment Status)
+            ═══════════════════════════════════════════════════════════════ */}
+          {activeTab === 'dine-in' && (
+            <div className="space-y-4">
+              <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-stone-200/70 border border-stone-200">
+                {['live', 'history'].map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => setTabViewMode((prev) => ({ ...prev, 'dine-in': mode }))}
+                    className={`min-h-[36px] px-4 py-1.5 rounded-lg text-xs font-extrabold capitalize transition cursor-pointer ${tabViewMode['dine-in'] === mode
+                      ? 'bg-white text-stone-900 shadow-xs'
+                      : 'text-stone-600 hover:text-stone-900'
+                      }`}
+                  >
+                    {mode}
+                  </button>
+                ))}
+              </div>
+
+              {tabViewMode['dine-in'] === 'history' ? (
+                <OrderHistory orderType="dine-in" title="Dine-in Order History" />
+              ) : (
+                <div className="space-y-6">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                      <h3 className="text-lg sm:text-xl font-bold text-stone-900">Today's Takeaway Orders</h3>
+                      <h2 className="text-lg sm:text-xl md:text-2xl font-bold text-stone-900">
+                        Today's Dine-in Food Orders
+                      </h2>
                       <p className="text-stone-500 text-xs mt-0.5">
-                        Orders placed today for counter pickup (newest first)
+                        Manage live dine-in orders, payment status, and bill printing.
                       </p>
                     </div>
 
-                    {/* Filter Chips: horizontal scrollable with snap */}
+                    {/* Payment Filter Chips: horizontal scrollable with snap */}
                     <div className="flex overflow-x-auto gap-2 pb-1 snap-x no-scrollbar">
                       {[
-                        { key: 'pending', label: 'Pending Handover' },
-                        { key: 'handed_over', label: 'Handed Over' },
-                        { key: 'all', label: 'All Today' },
+                        { key: 'all', label: 'All Orders' },
+                        { key: 'paid', label: 'Paid' },
+                        { key: 'pending', label: 'Pending' },
+                        { key: 'cod', label: 'COD / Counter' },
                       ].map((f) => (
                         <button
                           key={f.key}
-                          onClick={() => setTakeawayFilter(f.key)}
-                          className={`snap-start flex-shrink-0 min-h-[44px] flex items-center px-4 py-2 rounded-full text-sm font-semibold transition clay-btn ${
-                            takeawayFilter === f.key
-                              ? 'clay-dark clay-active'
-                              : 'clay-light'
-                          }`}
+                          onClick={() => setDineInFilter(f.key)}
+                          className={`snap-start flex-shrink-0 min-h-[44px] flex items-center px-4 py-2 rounded-full text-sm font-semibold transition clay-btn ${dineInFilter === f.key
+                            ? 'clay-dark clay-active'
+                            : 'clay-light'
+                            }`}
                         >
                           {f.label}
                         </button>
@@ -848,159 +932,64 @@ export default function StaffOrders() {
                     </div>
                   </div>
 
-                  {loading ? (
+                  {/* ── Dine-in Search Box ── */}
+                  <div className="relative">
+                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400" size={17} />
+                    <input
+                      type="text"
+                      value={dineInSearch}
+                      onChange={(e) => setDineInSearch(e.target.value)}
+                      placeholder="Search by bill no, name, phone, or table…"
+                      className="w-full pl-10 pr-9 py-3 rounded-xl border-2 border-stone-200 bg-white text-stone-900 text-sm font-medium placeholder-stone-400 focus:outline-none focus:ring-3 focus:ring-amber-500/20 focus:border-amber-500 transition"
+                    />
+                    {dineInSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setDineInSearch('')}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-stone-400 hover:text-stone-700 transition"
+                      >
+                        <X size={16} />
+                      </button>
+                    )}
+                  </div>
+
+                  {liveLoading ? (
                     <div className="py-20 text-center">
                       <span className="w-8 h-8 border-3 border-amber-500 border-t-transparent rounded-full animate-spin inline-block mb-3" />
-                      <p className="text-stone-500 text-sm font-medium">Loading takeaway orders…</p>
+                      <p className="text-stone-500 text-sm font-medium">Loading dine-in orders…</p>
                     </div>
-                  ) : displayedTakeawayOrders.length === 0 ? (
+                  ) : displayedDineInOrders.length === 0 ? (
                     <Card className="p-10 text-center text-stone-500">
-                      <ShoppingBag size={36} className="mx-auto mb-3 text-stone-400 stroke-1" />
-                      <h4 className="font-bold text-base text-stone-700">No Takeaway Orders</h4>
+                      <UtensilsCrossed size={36} className="mx-auto mb-3 text-stone-400 stroke-1" />
+                      <h4 className="font-bold text-base text-stone-700">
+                        {dineInSearch ? 'No orders match your search' : 'No Dine-in Orders Today'}
+                      </h4>
                       <p className="text-xs text-stone-400 mt-1 max-w-sm mx-auto">
-                        No takeaway orders matching this filter were placed today.
+                        {dineInSearch
+                          ? `No dine-in orders found for "${dineInSearch}".`
+                          : 'No dine-in orders have been placed for this filter today.'}
                       </p>
                     </Card>
                   ) : (
                     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-                      {displayedTakeawayOrders.map((ord) => (
-                        <TakeawayOrderCard
+                      {displayedDineInOrders.map((ord) => (
+                        <DineInOrderCard
                           key={ord.id || ord._id}
                           order={ord}
-                          onStartHandover={setConfirmingHandoverOrder}
+                          onStatusChange={handleDineInStatusChange}
+                          actionLoadingId={dineInActionLoadingId}
                           onMarkPaid={handleMarkPaid}
                           actionLoadingPaidId={actionLoadingPaidId}
-                          onStatusChange={handleTakeawayStatusChange}
-                          statusLoadingId={takeawayStatusLoadingId}
-                          onViewBill={(o) => setBillModalOrder({ ...o, orderType: o.orderType || 'takeaway' })}
+                          onViewBill={(o) => setBillModalOrder({ ...o, orderType: 'dine-in' })}
                           onPrintKot={handlePrintKot}
                         />
                       ))}
                     </div>
                   )}
                 </div>
-              </div>
               )}
             </div>
-            )}
-
-            {/* ═══════════════════════════════════════════════════════════════
-                TAB 2: DINE-IN (Live Customer Orders & Payment Status)
-            ═══════════════════════════════════════════════════════════════ */}
-            {activeTab === 'dine-in' && (
-              <div className="space-y-4">
-                <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-stone-200/70 border border-stone-200">
-                  {['live', 'history'].map((mode) => (
-                    <button
-                      key={mode}
-                      type="button"
-                      onClick={() => setTabViewMode((prev) => ({ ...prev, 'dine-in': mode }))}
-                      className={`min-h-[36px] px-4 py-1.5 rounded-lg text-xs font-extrabold capitalize transition cursor-pointer ${
-                        tabViewMode['dine-in'] === mode
-                          ? 'bg-white text-stone-900 shadow-xs'
-                          : 'text-stone-600 hover:text-stone-900'
-                      }`}
-                    >
-                      {mode}
-                    </button>
-                  ))}
-                </div>
-
-                {tabViewMode['dine-in'] === 'history' ? (
-                  <OrderHistory orderType="dine-in" title="Dine-in Order History" />
-                ) : (
-              <div className="space-y-6">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div>
-                    <h2 className="text-lg sm:text-xl md:text-2xl font-bold text-stone-900">
-                      Today's Dine-in Food Orders
-                    </h2>
-                    <p className="text-stone-500 text-xs mt-0.5">
-                      Manage live dine-in orders, payment status, and bill printing.
-                    </p>
-                  </div>
-
-                  {/* Payment Filter Chips: horizontal scrollable with snap */}
-                  <div className="flex overflow-x-auto gap-2 pb-1 snap-x no-scrollbar">
-                    {[
-                      { key: 'all', label: 'All Orders' },
-                      { key: 'paid', label: 'Paid' },
-                      { key: 'pending', label: 'Pending' },
-                      { key: 'cod', label: 'COD / Counter' },
-                    ].map((f) => (
-                      <button
-                        key={f.key}
-                        onClick={() => setDineInFilter(f.key)}
-                        className={`snap-start flex-shrink-0 min-h-[44px] flex items-center px-4 py-2 rounded-full text-sm font-semibold transition clay-btn ${
-                          dineInFilter === f.key
-                            ? 'clay-dark clay-active'
-                            : 'clay-light'
-                        }`}
-                      >
-                        {f.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* ── Dine-in Search Box ── */}
-                <div className="relative">
-                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400" size={17} />
-                  <input
-                    type="text"
-                    value={dineInSearch}
-                    onChange={(e) => setDineInSearch(e.target.value)}
-                    placeholder="Search by bill no, name, phone, or table…"
-                    className="w-full pl-10 pr-9 py-3 rounded-xl border-2 border-stone-200 bg-white text-stone-900 text-sm font-medium placeholder-stone-400 focus:outline-none focus:ring-3 focus:ring-amber-500/20 focus:border-amber-500 transition"
-                  />
-                  {dineInSearch && (
-                    <button
-                      type="button"
-                      onClick={() => setDineInSearch('')}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-stone-400 hover:text-stone-700 transition"
-                    >
-                      <X size={16} />
-                    </button>
-                  )}
-                </div>
-
-                {liveLoading ? (
-                  <div className="py-20 text-center">
-                    <span className="w-8 h-8 border-3 border-amber-500 border-t-transparent rounded-full animate-spin inline-block mb-3" />
-                    <p className="text-stone-500 text-sm font-medium">Loading dine-in orders…</p>
-                  </div>
-                ) : displayedDineInOrders.length === 0 ? (
-                  <Card className="p-10 text-center text-stone-500">
-                    <UtensilsCrossed size={36} className="mx-auto mb-3 text-stone-400 stroke-1" />
-                    <h4 className="font-bold text-base text-stone-700">
-                      {dineInSearch ? 'No orders match your search' : 'No Dine-in Orders Today'}
-                    </h4>
-                    <p className="text-xs text-stone-400 mt-1 max-w-sm mx-auto">
-                      {dineInSearch
-                        ? `No dine-in orders found for "${dineInSearch}".`
-                        : 'No dine-in orders have been placed for this filter today.'}
-                    </p>
-                  </Card>
-                ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-                    {displayedDineInOrders.map((ord) => (
-                      <DineInOrderCard
-                        key={ord.id || ord._id}
-                        order={ord}
-                        onStatusChange={handleDineInStatusChange}
-                        actionLoadingId={dineInActionLoadingId}
-                        onMarkPaid={handleMarkPaid}
-                        actionLoadingPaidId={actionLoadingPaidId}
-                        onViewBill={(o) => setBillModalOrder({ ...o, orderType: 'dine-in' })}
-                        onPrintKot={handlePrintKot}
-                      />
-                    ))}
-                  </div>
-                )}
-              </div>
-                )}
-              </div>
-            )}
+          )}
 
           {/* ═══════════════════════════════════════════════════════════════
               TAB 3: ONLINE ORDER (Delivery Monitor + Kitchen Display)
@@ -1013,11 +1002,10 @@ export default function StaffOrders() {
                     key={mode}
                     type="button"
                     onClick={() => setTabViewMode((prev) => ({ ...prev, kitchen: mode }))}
-                    className={`min-h-[36px] px-4 py-1.5 rounded-lg text-xs font-extrabold capitalize transition cursor-pointer ${
-                      tabViewMode.kitchen === mode
-                        ? 'bg-white text-stone-900 shadow-xs'
-                        : 'text-stone-600 hover:text-stone-900'
-                    }`}
+                    className={`min-h-[36px] px-4 py-1.5 rounded-lg text-xs font-extrabold capitalize transition cursor-pointer ${tabViewMode.kitchen === mode
+                      ? 'bg-white text-stone-900 shadow-xs'
+                      : 'text-stone-600 hover:text-stone-900'
+                      }`}
                   >
                     {mode}
                   </button>
@@ -1027,22 +1015,22 @@ export default function StaffOrders() {
               {tabViewMode.kitchen === 'history' ? (
                 <OrderHistory orderType="delivery" title="Online Order History" />
               ) : (
-            <div className="grid grid-cols-1 xl:grid-cols-[1.2fr_1fr] gap-6 items-start">
-              <OrderMonitor
-                orderType="delivery"
-                title="Online Order Monitoring"
-                orders={deliveryOrders}
-                loading={liveLoading}
-                onPrintKot={handlePrintKot}
-              />
-              <LiveKitchen
-                orders={deliveryOrders}
-                loading={liveLoading}
-                onStatusChange={handleKitchenStatusChange}
-                onPrintKot={handlePrintKot}
-                role="staff"
-              />
-            </div>
+                <div className="grid grid-cols-1 xl:grid-cols-[1.2fr_1fr] gap-6 items-start">
+                  <OrderMonitor
+                    orderType="delivery"
+                    title="Online Order Monitoring"
+                    orders={deliveryOrders}
+                    loading={liveLoading}
+                    onPrintKot={handlePrintKot}
+                  />
+                  <LiveKitchen
+                    orders={deliveryOrders}
+                    loading={liveLoading}
+                    onStatusChange={handleKitchenStatusChange}
+                    onPrintKot={handlePrintKot}
+                    role="staff"
+                  />
+                </div>
               )}
             </div>
           )}
@@ -1054,9 +1042,8 @@ export default function StaffOrders() {
         <button
           type="button"
           onClick={() => handleTabChange('takeaway')}
-          className={`flex-1 flex flex-col items-center justify-center gap-0.5 py-2 min-h-[52px] rounded-xl text-[11px] font-bold transition-all ${
-            activeTab === 'takeaway' ? 'clay-btn clay-gold clay-active text-stone-900' : 'text-stone-500 hover:text-stone-800'
-          }`}
+          className={`flex-1 flex flex-col items-center justify-center gap-0.5 py-2 min-h-[52px] rounded-xl text-[11px] font-bold transition-all ${activeTab === 'takeaway' ? 'clay-btn clay-gold clay-active text-stone-900' : 'text-stone-500 hover:text-stone-800'
+            }`}
         >
           <div className="relative">
             <Package size={20} />
@@ -1077,9 +1064,8 @@ export default function StaffOrders() {
         <button
           type="button"
           onClick={() => handleTabChange('dine-in')}
-          className={`flex-1 flex flex-col items-center justify-center gap-0.5 py-2 min-h-[52px] rounded-xl text-[11px] font-bold transition-all ${
-            activeTab === 'dine-in' ? 'clay-btn clay-gold clay-active text-stone-900' : 'text-stone-500 hover:text-stone-800'
-          }`}
+          className={`flex-1 flex flex-col items-center justify-center gap-0.5 py-2 min-h-[52px] rounded-xl text-[11px] font-bold transition-all ${activeTab === 'dine-in' ? 'clay-btn clay-gold clay-active text-stone-900' : 'text-stone-500 hover:text-stone-800'
+            }`}
         >
           <div className="relative">
             <UtensilsCrossed size={20} />
@@ -1100,9 +1086,8 @@ export default function StaffOrders() {
         <button
           type="button"
           onClick={() => handleTabChange('kitchen')}
-          className={`flex-1 flex flex-col items-center justify-center gap-0.5 py-2 min-h-[52px] rounded-xl text-[11px] font-bold transition-all ${
-            activeTab === 'kitchen' ? 'clay-btn clay-gold clay-active text-stone-900' : 'text-stone-500 hover:text-stone-800'
-          }`}
+          className={`flex-1 flex flex-col items-center justify-center gap-0.5 py-2 min-h-[52px] rounded-xl text-[11px] font-bold transition-all ${activeTab === 'kitchen' ? 'clay-btn clay-gold clay-active text-stone-900' : 'text-stone-500 hover:text-stone-800'
+            }`}
         >
           <div className="relative">
             <ChefHat size={20} />
@@ -1260,13 +1245,12 @@ function TakeawayOrderCard({
 
   return (
     <Card
-      className={`p-4 sm:p-5 transition-all flex flex-col justify-between ${
-        isHighlighted
-          ? 'ring-2 ring-amber-500 shadow-md bg-white'
-          : isHandedOver
+      className={`p-4 sm:p-5 transition-all flex flex-col justify-between ${isHighlighted
+        ? 'ring-2 ring-amber-500 shadow-md bg-white'
+        : isHandedOver
           ? 'bg-stone-50/70 opacity-90'
           : 'hover:border-amber-300'
-      }`}
+        }`}
     >
       <div>
         {/* Header: Bill / Order No & Status */}
@@ -1415,13 +1399,12 @@ function TakeawayOrderCard({
                 type="button"
                 disabled={isStatusLoading}
                 onClick={() => onStatusChange(orderId, statusMeta.next)}
-                className={`clay-btn w-full py-2.5 min-h-[44px] text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 disabled:opacity-50 ${
-                  isPendingStatus
-                    ? 'clay-gold'
-                    : isCookingStatus
+                className={`clay-btn w-full py-2.5 min-h-[44px] text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 disabled:opacity-50 ${isPendingStatus
+                  ? 'clay-gold'
+                  : isCookingStatus
                     ? 'clay-gold'
                     : 'clay-success'
-                }`}
+                  }`}
               >
                 {isStatusLoading ? (
                   <span className="w-4 h-4 border-2 border-stone-900 border-t-transparent rounded-full animate-spin" />
