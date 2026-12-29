@@ -453,3 +453,33 @@
   justify-content: space-between;
   gap: 6px;
 }
+
+.bill-receipt[data-paper='58mm'] .kot-reprint-banner {
+  font-size: 11px;
+  padding: 2px 3px;
+}
+
+.bill-receipt[data-paper='58mm'] .kot-token {
+  font-size: 14px;
+}
+
+.bill-receipt[data-paper='58mm'] .kot-kitchen-line {
+  font-size: 11px;
+}
+
+.bill-receipt[data-paper='58mm'] .kot-meta-line {
+  font-size: 9.5px;
+}
+
+.bill-receipt[data-paper='58mm'] .kot-item-row {
+  font-size: 12px;
+}
+
+.bill-receipt[data-paper='58mm'] .kot-note-box {
+  font-size: 10.5px;
+  padding: 4px 5px;
+}
+
+.bill-receipt[data-paper='58mm'] .kot-footer {
+  font-size: 10px;
+}

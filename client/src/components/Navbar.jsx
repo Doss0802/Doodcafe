@@ -124,6 +124,17 @@ export default function Navbar() {
               </span>
             </Link>
           )}
+          {isAuthenticated && ['admin', 'manager', 'staff'].includes(user?.role) && (
+            <Link
+              to={user?.role === 'admin' ? '/admin/printers' : '/staff/printers'}
+              className={`nav-link ${isActive('/admin/printers') || isActive('/staff/printers') ? 'nav-link-active' : ''}`}
+              id="nav-link-printers"
+            >
+              <span className="cursive-nav-text text-amber-500 font-bold">
+                Printers
+              </span>
+            </Link>
+          )}
         </nav>
 
         {/* Right side actions */}
@@ -280,14 +291,23 @@ export default function Navbar() {
                 <span className="cursive-nav-text">My Orders</span>
               </Link>
               {isAuthenticated && ['admin', 'manager', 'staff'].includes(user?.role) && (
-                <Link to="/staff/orders" className="mobile-nav-link mobile-nav-admin font-bold text-amber-500 flex items-center justify-between" onClick={() => setMobileOpen(false)}>
-                  <span className="cursive-nav-text">Staff Orders & Live Delivery</span>
-                  {staffUnseenCount > 0 && (
-                    <span className="px-2 py-0.5 bg-rose-500 text-white text-[10px] font-black rounded-full leading-none">
-                      +{staffUnseenCount} new
-                    </span>
-                  )}
-                </Link>
+                <>
+                  <Link to="/staff/orders" className="mobile-nav-link mobile-nav-admin font-bold text-amber-500 flex items-center justify-between" onClick={() => setMobileOpen(false)}>
+                    <span className="cursive-nav-text">Staff Orders & Live Delivery</span>
+                    {staffUnseenCount > 0 && (
+                      <span className="px-2 py-0.5 bg-rose-500 text-white text-[10px] font-black rounded-full leading-none">
+                        +{staffUnseenCount} new
+                      </span>
+                    )}
+                  </Link>
+                  <Link
+                    to={user?.role === 'admin' ? '/admin/printers' : '/staff/printers'}
+                    className="mobile-nav-link mobile-nav-admin font-bold text-amber-500"
+                    onClick={() => setMobileOpen(false)}
+                  >
+                    <span className="cursive-nav-text">Printers</span>
+                  </Link>
+                </>
               )}
               {isAuthenticated && user?.role === 'admin' && (
                 <>

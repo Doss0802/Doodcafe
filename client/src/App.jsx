@@ -30,6 +30,7 @@ import MenuManagement from './pages/admin/MenuManagement';
 import AdminEventBookings from './pages/admin/AdminEventBookings';
 import AdminOffers from './pages/admin/AdminOffers';
 import MyStaffs from './pages/admin/MyStaffs';
+import PrinterSettings from './pages/admin/PrinterSettings';
 import OffersPage from './pages/OffersPage';
 import StaffOrders from './pages/staff/StaffOrders';
 import BookEvents from './pages/BookEvents';
@@ -317,7 +318,9 @@ function App() {
               <Route path="/admin/event-bookings" element={<ProtectedRoute adminOnly><AdminEventBookings /></ProtectedRoute>} />
               <Route path="/admin/offers" element={<ProtectedRoute adminOnly><AdminOffers /></ProtectedRoute>} />
               <Route path="/admin/staffs" element={<ProtectedRoute adminOnly><MyStaffs /></ProtectedRoute>} />
+              <Route path="/admin/printers" element={<ProtectedRoute adminOnly><PrinterSettings /></ProtectedRoute>} />
               <Route path="/staff/orders" element={<ProtectedRoute staffOnly><StaffOrders /></ProtectedRoute>} />
+              <Route path="/staff/printers" element={<ProtectedRoute staffOnly><PrinterSettings /></ProtectedRoute>} />
 
               {/* 404 */}
               <Route path="*" element={

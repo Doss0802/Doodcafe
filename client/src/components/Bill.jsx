@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { BILL_CONFIG } from '../config/billConfig';
+import { BILL_CONFIG, getPrinterSettings } from '../config/billConfig';
 import { buildBillData } from '../utils/billUtils';
 import billLogo from '../assets/bill-logo.png';
 import './Bill.css';
@@ -64,10 +64,18 @@ function PaidStamp() {
   );
 }
 
-export default function Bill({ order, config = BILL_CONFIG, className = '', innerRef = null }) {
+export default function Bill({ order, config = {}, className = '', innerRef = null }) {
   if (!order) return null;
 
-  const bill = buildBillData(order, config);
+  const settings = getPrinterSettings();
+  const mergedConfig = {
+    ...BILL_CONFIG,
+    paperWidth: settings.paperWidth,
+    showHeader: settings.showHeader,
+    showFooter: settings.showFooter,
+    ...config,
+  };
+  const bill = buildBillData(order, mergedConfig);
   const { config: cfg } = bill;
 
   return (
@@ -77,21 +85,25 @@ export default function Bill({ order, config = BILL_CONFIG, className = '', inne
       data-paper={bill.paperWidth}
     >
       {/* Header */}
-      <div className="bill-header">
-        <img
-          src={billLogo}
-          alt={cfg.businessName}
-          className="bill-logo"
-        />
-        <div className="bill-biz-name">{cfg.businessName}</div>
-        <div className="bill-biz-addr">{cfg.address}</div>
-        <div className="bill-biz-contact">Email: {cfg.email}</div>
-        <div className="bill-biz-contact">Phone: {cfg.phone}</div>
-        {cfg.gstin && <div className="bill-biz-contact">GST: {cfg.gstin}</div>}
-        <div className="bill-doc-title">INVOICE</div>
-      </div>
+      {cfg.showHeader !== false && (
+        <>
+          <div className="bill-header">
+            <img
+              src={billLogo}
+              alt={cfg.businessName}
+              className="bill-logo"
+            />
+            <div className="bill-biz-name">{cfg.businessName}</div>
+            <div className="bill-biz-addr">{cfg.address}</div>
+            <div className="bill-biz-contact">Email: {cfg.email}</div>
+            <div className="bill-biz-contact">Phone: {cfg.phone}</div>
+            {cfg.gstin && <div className="bill-biz-contact">GST: {cfg.gstin}</div>}
+            <div className="bill-doc-title">INVOICE</div>
+          </div>
 
-      <div className="bill-sep bill-sep-eq" aria-hidden="true" />
+          <div className="bill-sep bill-sep-eq" aria-hidden="true" />
+        </>
+      )}
 
       {/* Date & Bill Number on One Line + Order Info */}
       <div className="bill-meta">
@@ -215,9 +227,12 @@ export default function Bill({ order, config = BILL_CONFIG, className = '', inne
         )}
       </div>
 
-      <div className="bill-sep bill-sep-dash" aria-hidden="true" />
-
-      <div className="bill-footer">{cfg.footerNote}</div>
+      {cfg.showFooter !== false && (
+        <>
+          <div className="bill-sep bill-sep-dash" aria-hidden="true" />
+          <div className="bill-footer">{cfg.footerNote}</div>
+        </>
+      )}
     </div>
   );
 }

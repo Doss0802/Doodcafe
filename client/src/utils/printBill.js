@@ -1,7 +1,8 @@
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BILL_CONFIG } from '../config/billConfig';
+import { BILL_CONFIG, getPrinterSettings } from '../config/billConfig';
 import { resolvePaperWidth, waitForBillImages } from './billUtils';
+import { printEscPosReceipt, printEscPosKot } from './bluetoothPrinter';
 import Bill from '../components/Bill';
 import KotTicket from '../components/KotTicket';
 
@@ -64,13 +65,34 @@ async function mountAndPrintElement(element, paperWidth = '80mm') {
 }
 
 /**
- * Mount the bill inside a dedicated print-only container, ensure @page size matches
- * billConfig.paperWidth (A4 fallback), wait until the logo image finishes loading/decoding,
- * then invoke window.print().
+ * Print Customer Bill via connected BLE thermal printer (if mode === 'ble'),
+ * automatically falling back to OS Print Dialog (@page 58mm/80mm) when needed.
  */
-export async function printBillOrder(order, config = BILL_CONFIG) {
+export async function printBillOrder(order, config = {}) {
   if (!order) return;
-  const mergedConfig = { ...BILL_CONFIG, ...config };
+  const settings = getPrinterSettings();
+  const mergedConfig = {
+    ...BILL_CONFIG,
+    paperWidth: settings.paperWidth,
+    showHeader: settings.showHeader,
+    showFooter: settings.showFooter,
+    ...config,
+  };
+
+  if (settings.invoicePrinter?.mode === 'ble') {
+    try {
+      await printEscPosReceipt('invoice', order, {
+        ...settings,
+        paperWidth: mergedConfig.paperWidth,
+        showHeader: mergedConfig.showHeader,
+        showFooter: mergedConfig.showFooter,
+      });
+      return;
+    } catch {
+      // Fallback cleanly to OS print dialog
+    }
+  }
+
   await mountAndPrintElement(
     createElement(Bill, { order, config: mergedConfig }),
     mergedConfig.paperWidth
@@ -78,14 +100,48 @@ export async function printBillOrder(order, config = BILL_CONFIG) {
 }
 
 /**
- * Mount an 80mm Kitchen Order Ticket (KOT) slip and open the OS print dialog
- * so staff can send it to the dedicated Kitchen Bluetooth printer.
+ * Print Thermal Kitchen Order Ticket (KOT) via connected BLE printer (if mode === 'ble'),
+ * automatically falling back to OS Print Dialog (@page 58mm/80mm) for Classic BT / iOS / Desktop.
  */
-export async function printKotOrder(order, { staffName = 'Staff', isReprint = false } = {}) {
+export async function printKotOrder(
+  order,
+  { staffName = 'Staff', isReprint = false, paperWidth, showHeader, showFooter } = {}
+) {
   if (!order) return;
+  const settings = getPrinterSettings();
+  const resolvedPaper = paperWidth || settings.paperWidth;
+  const resolvedHeader = showHeader !== undefined ? showHeader : settings.showHeader;
+  const resolvedFooter = showFooter !== undefined ? showFooter : settings.showFooter;
+
+  if (settings.kotPrinter?.mode === 'ble') {
+    try {
+      await printEscPosKot(
+        'kot',
+        order,
+        { staffName, isReprint },
+        {
+          ...settings,
+          paperWidth: resolvedPaper,
+          showHeader: resolvedHeader,
+          showFooter: resolvedFooter,
+        }
+      );
+      return;
+    } catch {
+      // Fallback cleanly to OS print dialog
+    }
+  }
+
   await mountAndPrintElement(
-    createElement(KotTicket, { order, staffName, isReprint }),
-    '80mm'
+    createElement(KotTicket, {
+      order,
+      staffName,
+      isReprint,
+      paperWidth: resolvedPaper,
+      showHeader: resolvedHeader,
+      showFooter: resolvedFooter,
+    }),
+    resolvedPaper
   );
 }
 

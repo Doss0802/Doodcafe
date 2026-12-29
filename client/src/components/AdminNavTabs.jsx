@@ -49,6 +49,10 @@ export default function AdminNavTabs({ active = 'dashboard' }) {
       <Link to="/admin/staffs" className={tabClass('staffs')}>
         <span>My Staffs</span>
       </Link>
+
+      <Link to="/admin/printers" className={tabClass('printers')}>
+        <span>Printers</span>
+      </Link>
     </div>
   );
 }

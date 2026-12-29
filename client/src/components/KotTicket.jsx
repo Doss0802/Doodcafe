@@ -1,12 +1,25 @@
+import { getPrinterSettings } from '../config/billConfig';
 import { buildBillData } from '../utils/billUtils';
 import './Bill.css';
 
 /**
- * 80mm Thermal Kitchen Order Ticket (KOT) Slip.
+ * 58mm / 80mm Thermal Kitchen Order Ticket (KOT) Slip.
  * Strict B&W high-contrast monospace layout — no prices, no GST, no logo.
  */
-export default function KotTicket({ order, staffName = 'Staff', isReprint = false }) {
+export default function KotTicket({
+  order,
+  staffName = 'Staff',
+  isReprint = false,
+  paperWidth,
+  showHeader,
+  showFooter,
+}) {
   if (!order) return null;
+
+  const settings = getPrinterSettings();
+  const resolvedPaper = (paperWidth || settings.paperWidth) === '58mm' ? '58mm' : '80mm';
+  const isHeaderVisible = showHeader !== undefined ? showHeader : settings.showHeader;
+  const isFooterVisible = showFooter !== undefined ? showFooter : settings.showFooter;
 
   const bill = buildBillData(order);
   const tokenNumber = order.orderNumber || String(order.id || order._id || '').slice(-4) || '—';
@@ -14,21 +27,25 @@ export default function KotTicket({ order, staffName = 'Staff', isReprint = fals
   const isShowReprint = Boolean(isReprint || Number(order.kotCount) > 1);
 
   return (
-    <div className="bill-receipt kot-ticket" data-paper="80mm">
+    <div className="bill-receipt kot-ticket" data-paper={resolvedPaper}>
       {isShowReprint && (
         <div className="kot-reprint-banner">*** REPRINT ***</div>
       )}
 
-      <div className="kot-header">
-        <div className="kot-token">Token: KOT-{tokenNumber}</div>
-        <div className="kot-kitchen-line">
-          Main Kitchen - {bill.orderTypeLabel}
-        </div>
-        <div className="kot-meta-line">Date: {bill.dateStr}</div>
-        <div className="kot-meta-line">Created By: {creator}</div>
-      </div>
+      {isHeaderVisible && (
+        <>
+          <div className="kot-header">
+            <div className="kot-token">Token: KOT-{tokenNumber}</div>
+            <div className="kot-kitchen-line">
+              Main Kitchen - {bill.orderTypeLabel}
+            </div>
+            <div className="kot-meta-line">Date: {bill.dateStr}</div>
+            <div className="kot-meta-line">Created By: {creator}</div>
+          </div>
 
-      <div className="bill-sep bill-sep-eq" aria-hidden="true" />
+          <div className="bill-sep bill-sep-eq" aria-hidden="true" />
+        </>
+      )}
 
       <div className="kot-items-list">
         {bill.items.map((item, idx) => (
@@ -45,18 +62,22 @@ export default function KotTicket({ order, staffName = 'Staff', isReprint = fals
         </div>
       )}
 
-      <div className="bill-sep bill-sep-dash" aria-hidden="true" />
+      {isFooterVisible && (
+        <>
+          <div className="bill-sep bill-sep-dash" aria-hidden="true" />
 
-      <div className="kot-footer">
-        <div className="kot-footer-row">
-          <span>Invoice Number:</span>
-          <strong>{bill.billNo}</strong>
-        </div>
-        <div className="kot-footer-row">
-          <span>Total Items: {bill.items.length}</span>
-          <span>Total Qty: {bill.itemCount}</span>
-        </div>
-      </div>
+          <div className="kot-footer">
+            <div className="kot-footer-row">
+              <span>Invoice Number:</span>
+              <strong>{bill.billNo}</strong>
+            </div>
+            <div className="kot-footer-row">
+              <span>Total Items: {bill.items.length}</span>
+              <span>Total Qty: {bill.itemCount}</span>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }
