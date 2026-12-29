@@ -5,16 +5,17 @@ import './Bill.css';
  * 80mm Thermal Kitchen Order Ticket (KOT) Slip.
  * Strict B&W high-contrast monospace layout — no prices, no GST, no logo.
  */
-export default function KotTicket({ order, staffName = 'Staff', isReprint = false }) {
+export default function KotTicket({ order, staffName = 'Staff', isReprint = false, paperWidth = '80mm' }) {
   if (!order) return null;
 
   const bill = buildBillData(order);
+  const resolvedPaper = paperWidth === '58mm' ? '58mm' : '80mm';
   const tokenNumber = order.orderNumber || String(order.id || order._id || '').slice(-4) || '—';
   const creator = String(staffName || 'Staff').trim() || 'Staff';
   const isShowReprint = Boolean(isReprint || Number(order.kotCount) > 1);
 
   return (
-    <div className="bill-receipt kot-ticket" data-paper="80mm">
+    <div className="bill-receipt kot-ticket" data-paper={resolvedPaper}>
       {isShowReprint && (
         <div className="kot-reprint-banner">*** REPRINT ***</div>
       )}

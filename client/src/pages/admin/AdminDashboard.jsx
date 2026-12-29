@@ -19,6 +19,7 @@ import { usePushSubscription, rebindPushSubscriptionSilently } from '../../hooks
 import { useAdminSoundAlerts } from '../../hooks/useAdminSoundAlerts';
 import { AdminSoundBanner, AdminSoundStatusPill } from '../../components/AdminSoundBanner';
 import AdminNavTabs from '../../components/AdminNavTabs';
+import { getReceiptPaperWidth, setReceiptPaperWidth } from '../../config/billConfig';
 import toast from 'react-hot-toast';
 
 if (!toast.info) {
@@ -188,6 +189,10 @@ export default function AdminDashboard() {
     totalCustomers: 0,
   });
   const [salesPeriod, setSalesPeriod] = useState('daily'); // 'daily' | 'weekly' | 'monthly'
+  const [paperWidth, setPaperWidth] = useState(() => getReceiptPaperWidth());
+  const handlePaperChange = (w) => {
+    setPaperWidth(setReceiptPaperWidth(w));
+  };
   const [trends, setTrends] = useState({ summary: {}, points: [] });
   const [trendPeriod, setTrendPeriod] = useState('daily');
   const [topItems, setTopItems] = useState([]);
@@ -325,6 +330,27 @@ export default function AdminDashboard() {
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <div
+              className="inline-flex items-center rounded-xl bg-stone-200/80 p-1 gap-0.5 text-xs font-bold"
+              role="group"
+              aria-label="Thermal paper width"
+            >
+              <span className="px-2 text-[11px] font-bold text-stone-600 hidden sm:inline">Paper:</span>
+              {['80mm', '58mm'].map((w) => (
+                <button
+                  key={w}
+                  type="button"
+                  onClick={() => handlePaperChange(w)}
+                  className={`px-2.5 py-1.5 rounded-lg text-xs font-extrabold transition cursor-pointer ${
+                    paperWidth === w
+                      ? 'bg-[#2C1E16] text-white shadow-xs'
+                      : 'text-stone-700 hover:bg-white/70'
+                  }`}
+                >
+                  {w}
+                </button>
+              ))}
+            </div>
             <AdminSoundStatusPill
               bothActive={bothActive}
               needsUnlock={needsUnlock}
