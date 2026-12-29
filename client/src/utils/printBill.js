@@ -32,8 +32,8 @@ async function mountAndPrintElement(element, paperWidth = '80mm') {
     resolvedWidth === '58mm'
       ? '58mm auto'
       : resolvedWidth === '80mm'
-      ? '80mm auto'
-      : 'A4';
+        ? '80mm auto'
+        : 'A4';
 
   let pageStyle = document.getElementById('bill-print-page-style');
   if (!pageStyle) {

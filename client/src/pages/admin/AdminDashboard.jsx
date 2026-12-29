@@ -502,7 +502,7 @@ function TableQrCodesSection() {
       const clamped = Math.min(50, parsed);
       try {
         localStorage.setItem('doodcafe_total_tables', String(clamped));
-      } catch (_) {}
+      } catch (_) { }
     }
   };
 

@@ -277,11 +277,11 @@
     padding: 0 !important;
   }
 
-  body.bill-printing-active > *:not(#bill-print-root) {
+  body.bill-printing-active>*:not(#bill-print-root) {
     display: none !important;
   }
 
-  body.bill-printing-active > #bill-print-root {
+  body.bill-printing-active>#bill-print-root {
     display: block !important;
     position: static !important;
     left: auto !important;
