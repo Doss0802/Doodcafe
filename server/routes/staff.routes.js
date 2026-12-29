@@ -7,6 +7,7 @@ const {
   markOrderHandedOver,
   markOrderPaid,
   updateStaffOrderStatus,
+  markOrderKotPrinted,
 } = require('../controllers/staff.controller');
 const { protect, requireRole } = require('../middleware/auth');
 const validate = require('../middleware/validate');
@@ -90,6 +91,17 @@ router.patch(
   ],
   validate,
   updateStaffOrderStatus
+);
+
+/**
+ * @route  PATCH /api/v1/staff/orders/:id/kot
+ * @desc   Increment KOT print count & timestamp
+ */
+router.patch(
+  '/orders/:id/kot',
+  [param('id').isUUID().withMessage('Invalid order ID format')],
+  validate,
+  markOrderKotPrinted
 );
 
 module.exports = router;

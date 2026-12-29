@@ -40,6 +40,7 @@ export default function OrderMonitor({
   title = 'Order Monitoring',
   orders = [],
   loading = false,
+  onPrintKot,
 }) {
   const [statusFilter, setStatusFilter] = useState('all');
   const [paymentFilter, setPaymentFilter] = useState('all');
@@ -208,6 +209,7 @@ export default function OrderMonitor({
           orderType={orderType}
           showDate={false}
           onPrintBill={handlePrint}
+          onPrintKot={onPrintKot ? (ord) => onPrintKot({ ...ord, orderType }) : undefined}
         />
       )}
     </div>

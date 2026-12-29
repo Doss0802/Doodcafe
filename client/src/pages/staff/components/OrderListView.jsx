@@ -1,4 +1,4 @@
-import { Clock, MapPin, Phone, Printer, Receipt } from 'lucide-react';
+import { Clock, MapPin, Phone, Printer, Receipt, ChefHat } from 'lucide-react';
 import {
   getStatusMeta,
   getPaymentBadgeClass,
@@ -64,6 +64,7 @@ export default function OrderListView({
   showDate = false,
   onViewBill,
   onPrintBill,
+  onPrintKot,
 }) {
   return (
     <>
@@ -189,6 +190,16 @@ export default function OrderListView({
                     >
                       <Printer size={14} />
                       <span>Print Bill</span>
+                    </button>
+                  )}
+                  {onPrintKot && (
+                    <button
+                      type="button"
+                      onClick={() => onPrintKot(ord)}
+                      className="clay-btn clay-light min-h-[44px] px-3.5 py-2 text-xs font-bold flex items-center justify-center gap-1.5 text-amber-900 bg-amber-50 border border-amber-300 cursor-pointer"
+                    >
+                      <ChefHat size={14} />
+                      <span>{Number(ord.kotCount) > 0 ? 'Reprint KOT' : 'Print KOT'}</span>
                     </button>
                   )}
                 </div>
@@ -318,6 +329,16 @@ export default function OrderListView({
                         >
                           <Printer size={13} />
                           <span>Print Bill</span>
+                        </button>
+                      )}
+                      {onPrintKot && (
+                        <button
+                          type="button"
+                          onClick={() => onPrintKot(ord)}
+                          className="clay-btn clay-light min-h-[38px] px-3 py-1.5 text-xs font-bold inline-flex items-center gap-1.5 text-amber-900 bg-amber-50 border border-amber-300 cursor-pointer"
+                        >
+                          <ChefHat size={13} />
+                          <span>{Number(ord.kotCount) > 0 ? 'Reprint KOT' : 'Print KOT'}</span>
                         </button>
                       )}
                     </div>

@@ -33,11 +33,12 @@ import OrderMonitor from './components/OrderMonitor';
 import OrderHistory from './components/OrderHistory';
 import OrderInstructionsBox from './components/OrderInstructionsBox';
 import StaffCustomerModal from './components/StaffCustomerModal';
-import { printBillOrder } from '../../utils/printBill';
+import { printBillOrder, printKotOrder } from '../../utils/printBill';
 import { usePushSubscription, rebindPushSubscriptionSilently } from '../../hooks/usePushSubscription';
 import { useAdminSoundAlerts } from '../../hooks/useAdminSoundAlerts';
 import { playBellSound } from '../../utils/soundNotification';
 import useAdminBadgeStore from '../../store/adminBadgeStore';
+import useAuthStore from '../../store/authStore';
 import { AdminSoundBanner, AdminSoundStatusPill } from '../../components/AdminSoundBanner';
 import toast from 'react-hot-toast';
 
@@ -79,6 +80,7 @@ const Card = ({ children, className = '' }) => (
 );
 
 export default function StaffOrders() {
+  const staffUser = useAuthStore((s) => s.user);
   const staffPush = usePushSubscription('staff');
   const {
     soundBlocked,
@@ -440,6 +442,49 @@ export default function StaffOrders() {
     }
   };
 
+  // ─── Print / Reprint 80mm KOT Ticket ───
+  const handlePrintKot = useCallback(
+    async (ord) => {
+      if (!ord) return;
+      const targetId = ord.id || ord._id;
+      const staffName = staffUser?.name || 'Staff';
+      let isReprint = Number(ord.kotCount) > 0;
+      let nextCount = (Number(ord.kotCount) || 0) + 1;
+
+      if (targetId) {
+        try {
+          const res = await axiosInstance.patch(`/staff/orders/${targetId}/kot`);
+          const data = res?.data?.data;
+          if (data) {
+            nextCount = Number(data.kotCount) || nextCount;
+            isReprint = Boolean(data.isReprint);
+            setTakeawayOrders((prev) =>
+              prev.map((o) =>
+                (o.id || o._id) === targetId
+                  ? { ...o, kotCount: nextCount, kotPrintedAt: data.kotPrintedAt }
+                  : o
+              )
+            );
+            setSearchedOrder((prev) =>
+              prev && (prev.id || prev._id) === targetId
+                ? { ...prev, kotCount: nextCount, kotPrintedAt: data.kotPrintedAt }
+                : prev
+            );
+            refetchLiveOrdersRef.current?.(true);
+          }
+        } catch {
+          toast.error('Could not record KOT reprint count');
+        }
+      }
+
+      await printKotOrder(
+        { ...ord, kotCount: nextCount },
+        { staffName, isReprint }
+      );
+    },
+    [staffUser?.name]
+  );
+
   // ─── Filtered Lists (strictly takeaway, today IST, excluding unpaid UPI) ───
   const strictTakeawayOrders = takeawayOrders
     .filter(
@@ -764,6 +809,7 @@ export default function StaffOrders() {
                           onStatusChange={handleTakeawayStatusChange}
                           statusLoadingId={takeawayStatusLoadingId}
                           onViewBill={(ord) => setBillModalOrder({ ...ord, orderType: ord.orderType || 'takeaway' })}
+                          onPrintKot={handlePrintKot}
                         />
                       </div>
                     )}
@@ -827,6 +873,7 @@ export default function StaffOrders() {
                           onStatusChange={handleTakeawayStatusChange}
                           statusLoadingId={takeawayStatusLoadingId}
                           onViewBill={(o) => setBillModalOrder({ ...o, orderType: o.orderType || 'takeaway' })}
+                          onPrintKot={handlePrintKot}
                         />
                       ))}
                     </div>
@@ -945,6 +992,7 @@ export default function StaffOrders() {
                         onMarkPaid={handleMarkPaid}
                         actionLoadingPaidId={actionLoadingPaidId}
                         onViewBill={(o) => setBillModalOrder({ ...o, orderType: 'dine-in' })}
+                        onPrintKot={handlePrintKot}
                       />
                     ))}
                   </div>
@@ -985,11 +1033,13 @@ export default function StaffOrders() {
                 title="Online Order Monitoring"
                 orders={deliveryOrders}
                 loading={liveLoading}
+                onPrintKot={handlePrintKot}
               />
               <LiveKitchen
                 orders={deliveryOrders}
                 loading={liveLoading}
                 onStatusChange={handleKitchenStatusChange}
+                onPrintKot={handlePrintKot}
                 role="staff"
               />
             </div>
@@ -1192,6 +1242,7 @@ function TakeawayOrderCard({
   onStatusChange,
   statusLoadingId,
   onViewBill,
+  onPrintKot,
 }) {
   const orderId = order.id || order._id;
   const printableOrder = { ...order, orderType: order.orderType || 'takeaway' };
@@ -1326,6 +1377,16 @@ function TakeawayOrderCard({
             <Printer size={14} />
             <span>Print Bill</span>
           </button>
+          {onPrintKot && (
+            <button
+              type="button"
+              onClick={() => onPrintKot(printableOrder)}
+              className="clay-btn clay-light flex-1 py-2 min-h-[44px] text-xs font-bold flex items-center justify-center gap-1.5 text-amber-900 bg-amber-50 border border-amber-300"
+            >
+              <ChefHat size={14} />
+              <span>{Number(order.kotCount) > 0 ? 'Reprint KOT' : 'Print KOT'}</span>
+            </button>
+          )}
         </div>
 
         {isHandedOver ? (
@@ -1389,7 +1450,7 @@ function TakeawayOrderCard({
 }
 
 /* ─── Dine-In Order Card Component (with Status Management) ─── */
-function DineInOrderCard({ order, onStatusChange, actionLoadingId, onMarkPaid, actionLoadingPaidId, onViewBill }) {
+function DineInOrderCard({ order, onStatusChange, actionLoadingId, onMarkPaid, actionLoadingPaidId, onViewBill, onPrintKot }) {
   const printableOrder = { ...order, orderType: 'dine-in' };
   const paymentClass = PAYMENT_BADGE_CLASSES[order.paymentStatus] || PAYMENT_BADGE_CLASSES.pending;
   const statusMeta = getStatusMeta(order.status);
@@ -1544,6 +1605,16 @@ function DineInOrderCard({ order, onStatusChange, actionLoadingId, onMarkPaid, a
             <Printer size={14} />
             <span>Print Bill</span>
           </button>
+          {onPrintKot && (
+            <button
+              type="button"
+              onClick={() => onPrintKot(printableOrder)}
+              className="clay-btn clay-light flex-1 py-2 min-h-[44px] text-xs font-bold flex items-center justify-center gap-1.5 text-amber-900 bg-amber-50 border border-amber-300"
+            >
+              <ChefHat size={14} />
+              <span>{Number(order.kotCount) > 0 ? 'Reprint KOT' : 'Print KOT'}</span>
+            </button>
+          )}
         </div>
 
         {statusMeta.next ? (

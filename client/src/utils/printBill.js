@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BILL_CONFIG } from '../config/billConfig';
 import { resolvePaperWidth, waitForBillImages } from './billUtils';
 import Bill from '../components/Bill';
+import KotTicket from '../components/KotTicket';
 
 let activePrintRoot = null;
 let activePrintHost = null;
@@ -23,22 +24,14 @@ function cleanupPrintHost() {
   }
 }
 
-/**
- * Mount the bill inside a dedicated print-only container, ensure @page size matches
- * billConfig.paperWidth (A4 fallback), wait until the logo image finishes loading/decoding,
- * then invoke window.print().
- */
-export async function printBillOrder(order, config = BILL_CONFIG) {
-  if (!order) return;
-
+async function mountAndPrintElement(element, paperWidth = '80mm') {
   cleanupPrintHost();
 
-  const mergedConfig = { ...BILL_CONFIG, ...config };
-  const paperWidth = resolvePaperWidth(mergedConfig.paperWidth);
+  const resolvedWidth = resolvePaperWidth(paperWidth);
   const pageSizeRule =
-    paperWidth === '58mm'
+    resolvedWidth === '58mm'
       ? '58mm auto'
-      : paperWidth === '80mm'
+      : resolvedWidth === '80mm'
       ? '80mm auto'
       : 'A4';
 
@@ -58,9 +51,8 @@ export async function printBillOrder(order, config = BILL_CONFIG) {
 
   const root = createRoot(host);
   activePrintRoot = root;
-  root.render(createElement(Bill, { order, config: mergedConfig }));
+  root.render(element);
 
-  // Allow React to commit the DOM before checking and decoding images
   await new Promise((resolve) =>
     requestAnimationFrame(() => requestAnimationFrame(resolve))
   );
@@ -69,6 +61,32 @@ export async function printBillOrder(order, config = BILL_CONFIG) {
   document.body.classList.add('bill-printing-active');
   window.addEventListener('afterprint', cleanupPrintHost, { once: true });
   window.print();
+}
+
+/**
+ * Mount the bill inside a dedicated print-only container, ensure @page size matches
+ * billConfig.paperWidth (A4 fallback), wait until the logo image finishes loading/decoding,
+ * then invoke window.print().
+ */
+export async function printBillOrder(order, config = BILL_CONFIG) {
+  if (!order) return;
+  const mergedConfig = { ...BILL_CONFIG, ...config };
+  await mountAndPrintElement(
+    createElement(Bill, { order, config: mergedConfig }),
+    mergedConfig.paperWidth
+  );
+}
+
+/**
+ * Mount an 80mm Kitchen Order Ticket (KOT) slip and open the OS print dialog
+ * so staff can send it to the dedicated Kitchen Bluetooth printer.
+ */
+export async function printKotOrder(order, { staffName = 'Staff', isReprint = false } = {}) {
+  if (!order) return;
+  await mountAndPrintElement(
+    createElement(KotTicket, { order, staffName, isReprint }),
+    '80mm'
+  );
 }
 
 export default printBillOrder;

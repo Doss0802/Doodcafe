@@ -15,6 +15,7 @@ export default function StaffLiveKitchen({
   orders = [],
   loading = false,
   onStatusChange,
+  onPrintKot,
   _role = 'staff',
 }) {
   const [kitchenFilter, setKitchenFilter] = useState('active'); // 'active' | 'pending' | 'preparing' | 'ready'
@@ -185,14 +186,26 @@ export default function StaffLiveKitchen({
 
                 {/* Footer Action */}
                 <div className="pt-2 border-t border-stone-100 space-y-2">
-                  <button
-                    type="button"
-                    onClick={() => printBillOrder(ord)}
-                    className="clay-btn clay-light w-full py-2 min-h-[44px] text-xs font-bold flex items-center justify-center gap-1.5 text-stone-900 border border-stone-300"
-                  >
-                    <Printer size={14} />
-                    <span>Print Bill</span>
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => printBillOrder(ord)}
+                      className="clay-btn clay-light flex-1 py-2 min-h-[44px] text-xs font-bold flex items-center justify-center gap-1.5 text-stone-900 border border-stone-300 cursor-pointer"
+                    >
+                      <Printer size={14} />
+                      <span>Print Bill</span>
+                    </button>
+                    {onPrintKot && (
+                      <button
+                        type="button"
+                        onClick={() => onPrintKot(ord)}
+                        className="clay-btn clay-light flex-1 py-2 min-h-[44px] text-xs font-bold flex items-center justify-center gap-1.5 text-amber-900 bg-amber-50 border border-amber-300 cursor-pointer"
+                      >
+                        <ChefHat size={14} />
+                        <span>{Number(ord.kotCount) > 0 ? 'Reprint KOT' : 'Print KOT'}</span>
+                      </button>
+                    )}
+                  </div>
                   {statusMeta.next ? (
                     <button
                       type="button"

@@ -118,6 +118,8 @@ const serializeStaffOrder = (o, resolvedType) => {
     paymentStatus: plain.paymentStatus || (plain.paymentMode === 'cash' ? 'cod' : 'paid'),
     status: plain.status,
     handedOverAt: plain.handedOverAt || null,
+    kotCount: Number(plain.kotCount) || 0,
+    kotPrintedAt: plain.kotPrintedAt || null,
     createdAt: plain.createdAt,
   };
 
@@ -685,6 +687,50 @@ const getStaffOrderHistory = async (req, res, next) => {
   }
 };
 
+/**
+ * ─── 7. Increment KOT Print Counter & Broadcast Reprint State ─────────────────
+ * @route  PATCH /api/v1/staff/orders/:id/kot
+ */
+const markOrderKotPrinted = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const order = await Order.findByPk(id, {
+      include: [{ model: User, as: 'user', attributes: ['id', 'name', 'phone'] }],
+    });
+
+    if (!order) {
+      return ApiResponse.error(res, {
+        statusCode: 404,
+        message: 'Order not found',
+      });
+    }
+
+    const nextCount = (Number(order.kotCount) || 0) + 1;
+    const printedAt = new Date();
+    order.kotCount = nextCount;
+    order.kotPrintedAt = printedAt;
+    await order.save();
+
+    const plain = order.toJSON();
+    try {
+      emitOrderStatusUpdate(plain);
+    } catch (_) {}
+
+    return ApiResponse.success(res, {
+      statusCode: 200,
+      message: nextCount > 1 ? `KOT reprinted (#${nextCount})` : 'KOT printed',
+      data: {
+        id: order.id,
+        kotCount: nextCount,
+        kotPrintedAt: printedAt,
+        isReprint: nextCount > 1,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   getStaffOrders,
   getStaffOrderHistory,
@@ -692,4 +738,5 @@ module.exports = {
   markOrderHandedOver,
   markOrderPaid,
   updateStaffOrderStatus,
+  markOrderKotPrinted,
 };

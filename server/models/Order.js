@@ -188,6 +188,16 @@ const Order = sequelize.define('Order', {
     allowNull: true,
     defaultValue: null,
   },
+  kotCount: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    defaultValue: 0,
+  },
+  kotPrintedAt: {
+    type: DataTypes.DATE,
+    allowNull: true,
+    defaultValue: null,
+  },
   _id: {
     type: DataTypes.VIRTUAL,
     get() {

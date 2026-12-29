@@ -24,6 +24,8 @@ const connectDB = async () => {
       await sequelize.query('ALTER TABLE "orders" ADD COLUMN IF NOT EXISTS "offerTitle" VARCHAR(120);');
       await sequelize.query('ALTER TABLE "orders" ADD COLUMN IF NOT EXISTS "discountPercent" INTEGER;');
       await sequelize.query('ALTER TABLE "orders" ADD COLUMN IF NOT EXISTS "discountAmount" DECIMAL(10, 2);');
+      await sequelize.query('ALTER TABLE "orders" ADD COLUMN IF NOT EXISTS "kotCount" INTEGER DEFAULT 0;');
+      await sequelize.query('ALTER TABLE "orders" ADD COLUMN IF NOT EXISTS "kotPrintedAt" TIMESTAMP WITH TIME ZONE;');
     } catch (_) {
       // orders table may not exist yet on a fresh DB — sync() will create it below
     }
