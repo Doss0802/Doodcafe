@@ -314,13 +314,6 @@ export default function StaffOrders() {
     refetchLiveOrdersRef.current = refetchLiveOrders;
   }, [refetchLiveOrders]);
 
-  // Focus search input on initial mount or when switching to takeaway tab
-  useEffect(() => {
-    if (activeTab === 'takeaway' && searchInputRef.current) {
-      searchInputRef.current.focus();
-    }
-  }, [activeTab]);
-
   // ─── Search / Verify Bill Number ───
   const handleSearchBill = async (e) => {
     if (e) e.preventDefault();

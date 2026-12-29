@@ -52,10 +52,13 @@ export default function Navbar() {
     navigate('/login', { replace: true });
   };
 
-  const navLinks = [
-    { label: 'Home', path: '/' },
-    { label: 'Cafe Menu', path: '/menu' },
-  ];
+  const isStaffUser = isAuthenticated && user?.role === 'staff';
+  const navLinks = isStaffUser
+    ? [{ label: 'Cafe Menu', path: '/menu' }]
+    : [
+        { label: 'Home', path: '/' },
+        { label: 'Cafe Menu', path: '/menu' },
+      ];
 
   const handleCafeMenuClick = () => {
     try { sessionStorage.removeItem('doodcafe_order_type'); } catch (_) {}
@@ -67,7 +70,7 @@ export default function Navbar() {
     <header className="navbar">
       <div className="navbar-inner container">
         {/* Logo */}
-        <Link to="/" className="navbar-logo" onClick={() => setMobileOpen(false)}>
+        <Link to={isStaffUser ? '/menu' : '/'} className="navbar-logo" onClick={() => setMobileOpen(false)}>
           {/* Desktop: yellow cup icon */}
           <div className="logo-icon logo-icon-desktop">
             <Coffee size={20} />

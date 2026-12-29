@@ -17,12 +17,14 @@ export default function Login() {
   useEffect(() => {
     document.title = 'Login — Dood Cafe';
     if (isAuthenticated && user) {
-      if (redirect && redirect !== '/') {
+      if (user.role === 'staff') {
+        const staffTarget =
+          redirect && redirect !== '/' && !redirect.startsWith('/admin') ? redirect : '/menu';
+        navigate(staffTarget, { replace: true });
+      } else if (redirect && redirect !== '/') {
         navigate(redirect, { replace: true });
       } else if (user.role === 'admin' || user.role === 'manager') {
         navigate('/admin', { replace: true });
-      } else if (user.role === 'staff') {
-        navigate('/menu', { replace: true });
       } else {
         navigate('/', { replace: true });
       }
@@ -54,12 +56,14 @@ export default function Login() {
       const res = await login(email.trim(), password);
       toast.success('Welcome back! ☕');
       const loggedUser = res?.data?.user || res?.user;
-      if (redirect && redirect !== '/') {
+      if (loggedUser?.role === 'staff') {
+        const staffTarget =
+          redirect && redirect !== '/' && !redirect.startsWith('/admin') ? redirect : '/menu';
+        navigate(staffTarget, { replace: true });
+      } else if (redirect && redirect !== '/') {
         navigate(redirect, { replace: true });
       } else if (loggedUser?.role === 'admin' || loggedUser?.role === 'manager') {
         navigate('/admin', { replace: true });
-      } else if (loggedUser?.role === 'staff') {
-        navigate('/menu', { replace: true });
       } else {
         navigate('/', { replace: true });
       }

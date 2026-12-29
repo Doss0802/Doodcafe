@@ -46,6 +46,8 @@ function isStructurallyValidJwt(token) {
 
 /* ── Forbidden page ──────────────────────────────────────────── */
 function ForbiddenPage() {
+  const role = useAuthStore((s) => s.user?.role);
+  const isStaff = role === 'staff';
   return (
     <main
       id="forbidden-page"
@@ -75,12 +77,12 @@ function ForbiddenPage() {
         This area is restricted to administrators only.
       </p>
       <a
-        href="/"
+        href={isStaff ? '/menu' : '/'}
         id="forbidden-go-home-btn"
         className="btn btn-primary-sm"
         style={{ marginTop: '0.5rem', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
       >
-        <Home size={14} /> Back to Home
+        <Home size={14} /> {isStaff ? 'Back to Cafe Menu' : 'Back to Home'}
       </a>
     </main>
   );
