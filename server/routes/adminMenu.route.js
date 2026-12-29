@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const path = require('path');
 const multer = require('multer');
+const { Op } = require('sequelize');
 const { MenuItem, MenuImage, Category } = require('../models');
 const { protect, requireRole } = require('../middleware/auth');
 const ApiResponse = require('../utils/ApiResponse');
@@ -37,6 +38,27 @@ async function saveUploadedMenuImage(file) {
     size: file.size || file.buffer.length,
   });
   return { id: saved.id, url: `/api/menu/images/${saved.id}` };
+}
+
+async function deleteOrphanedMenuImage(imageUrl) {
+  if (!imageUrl || typeof imageUrl !== 'string') return;
+  const match = imageUrl.match(/\/api\/menu\/images\/([0-9a-fA-F-]{36})/);
+  if (!match) return;
+
+  const uuid = match[1];
+  const canonicalUrl = `/api/menu/images/${uuid}`;
+  try {
+    const count = await MenuItem.count({
+      where: {
+        [Op.or]: [{ imageUrl: canonicalUrl }, { image: canonicalUrl }],
+      },
+    });
+    if (count === 0) {
+      await MenuImage.destroy({ where: { id: uuid } }).catch(() => {});
+    }
+  } catch {
+    // Non-fatal cleanup
+  }
 }
 
 // @desc   Upload an image asset for menu item (persisted in PostgreSQL menu_images)
@@ -285,11 +307,21 @@ router.put('/update-item/:id', upload.single('image'), async (req, res, next) =>
       if (cat) updateData.categoryId = cat.id;
     }
 
+    const oldUrls = [...new Set([item.imageUrl, item.image].filter(Boolean))];
+
     // Execute strict update query block and always bump updatedAt so edited item moves to top
     item.set(updateData);
     item.changed('updatedAt', true);
     item.set('updatedAt', new Date());
     await item.save();
+
+    if (updateData.imageUrl) {
+      for (const oldUrl of oldUrls) {
+        if (oldUrl !== updateData.imageUrl) {
+          await deleteOrphanedMenuImage(oldUrl);
+        }
+      }
+    }
 
     const reloaded = await MenuItem.findByPk(id, {
       include: [{ model: Category, as: 'category' }],
@@ -320,7 +352,12 @@ router.delete('/remove-item/:id', async (req, res, next) => {
     }
 
     const itemName = item.name;
+    const oldUrls = [...new Set([item.imageUrl, item.image].filter(Boolean))];
     await item.destroy();
+
+    for (const url of oldUrls) {
+      await deleteOrphanedMenuImage(url);
+    }
 
     return ApiResponse.success(res, {
       statusCode: 200,
