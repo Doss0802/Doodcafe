@@ -23,6 +23,7 @@ const { errorHandler } = require('./middleware/errorHandler');
 require('./models/User');
 require('./models/Category');
 require('./models/MenuItem');
+require('./models/MenuImage');
 require('./models/Order');
 require('./models/Finance');
 require('./models/Inventory');
@@ -318,12 +319,12 @@ const MenuItem = require('./models/MenuItem');
 const seedCategories = async () => {
   const catCount = await Category.count();
   const itemCount = await MenuItem.count();
-  const sampleItem = await MenuItem.findOne({ where: { name: 'French fries' } });
-  const hasOutdatedPaths = sampleItem && (sampleItem.imageUrl?.includes('/src/images/') || sampleItem.imageUrl?.endsWith('.png'));
-  if (catCount !== 11 || itemCount !== 84 || hasOutdatedPaths) {
-    await MenuItem.destroy({ where: {}, truncate: true, cascade: true });
-    await Category.destroy({ where: {}, truncate: true, cascade: true });
+  if (catCount > 0 || itemCount > 0) {
+    console.log(`Menu already seeded (${catCount} categories, ${itemCount} items) — skipping seed.`);
+    return;
+  }
 
+  if (catCount === 0 && itemCount === 0) {
     const createdCats = await Category.bulkCreate([
       { name: 'Quick Bites', icon: '🍿', displayOrder: 1 },
       { name: 'Loaded Fries', icon: '🍟', displayOrder: 2 },
