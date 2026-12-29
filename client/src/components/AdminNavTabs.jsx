@@ -10,12 +10,12 @@ export default function AdminNavTabs({ active = 'dashboard' }) {
   const unseenEventBookings = useAdminBadgeStore((s) => s.unseenEventBookings);
 
   const tabClass = (key) =>
-    `clay-btn flex-1 min-h-[44px] py-2.5 px-4 font-bold text-sm flex items-center justify-center gap-1.5 ${
+    `clay-btn min-h-[40px] py-1.5 px-3 font-bold text-xs sm:text-sm whitespace-nowrap flex items-center justify-center gap-1.5 ${
       active === key ? 'clay-gold clay-active text-stone-900' : 'clay-light text-stone-600'
     }`;
 
   return (
-    <div className="bg-stone-200/70 rounded-2xl p-1.5 flex gap-2 mb-6 flex-wrap sm:flex-nowrap">
+    <div className="w-full max-w-full bg-stone-200/70 rounded-2xl p-1.5 flex flex-wrap justify-center gap-1.5 mb-6">
       <Link to="/admin" className={tabClass('dashboard')}>
         <span>Admin Panel</span>
       </Link>
