@@ -514,41 +514,92 @@ export default function Menu() {
 
         {/* Category + Items Area */}
         {isStaffPOS ? (
-          posLayout === 'vertical' ? (
-            <div className="flex gap-3 sm:gap-4 items-start mt-2">
-              <aside
-                className="w-36 sm:w-48 shrink-0 flex flex-col gap-2 sticky top-20 max-h-[calc(100vh-7rem)] overflow-y-auto pr-1"
-                role="tablist"
-                aria-label="Staff POS categories"
-              >
-                {categories.map((cat) => {
-                  const isActive = selectedCategory === cat.slug;
-                  return (
-                    <button
-                      key={cat._id || cat.id || cat.slug}
-                      type="button"
-                      role="tab"
-                      aria-selected={isActive}
-                      id={`tab-${cat.slug}`}
-                      onClick={() => handleCategoryChange(cat.slug)}
-                      className={`w-full text-left px-3.5 py-3 rounded-2xl text-sm sm:text-base font-extrabold transition flex items-center gap-2 border cursor-pointer ${
-                        isActive
-                          ? 'bg-[#2C1E16] text-white border-[#D4A017] shadow-md'
-                          : 'bg-white text-stone-900 border-stone-200 hover:border-amber-400'
-                      }`}
-                    >
-                      <span className="text-lg shrink-0">{cat.icon}</span>
-                      <span className="leading-tight break-words">{cat.name}</span>
-                    </button>
-                  );
-                })}
-              </aside>
+          (() => {
+            const renderStaffCategoryButton = (cat) => {
+              const isActive = selectedCategory === cat.slug;
+              return (
+                <button
+                  key={cat._id || cat.id || cat.slug}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  id={`tab-${cat.slug}`}
+                  onClick={() => handleCategoryChange(cat.slug)}
+                  className="group flex flex-col items-center gap-2 shrink-0 w-24 sm:w-28 text-center cursor-pointer focus:outline-none"
+                >
+                  <span
+                    className={`w-20 h-20 sm:w-24 sm:h-24 rounded-full flex items-center justify-center text-3xl sm:text-4xl transition-all duration-200 border-[3px] shadow-sm ${
+                      isActive
+                        ? 'bg-[#2C1E16] text-white border-[#D4A843] ring-4 ring-[#D4A843]/30 scale-105 shadow-md'
+                        : 'bg-white text-stone-900 border-[#E8DDD0] group-hover:border-[#D4A843] group-hover:scale-[1.03]'
+                    }`}
+                  >
+                    {cat.icon || '🍽️'}
+                  </span>
+                  <span
+                    className={`text-sm sm:text-base font-extrabold leading-tight line-clamp-2 ${
+                      isActive ? 'text-[#2C1E16]' : 'text-stone-700'
+                    }`}
+                  >
+                    {cat.name}
+                  </span>
+                </button>
+              );
+            };
 
-              <div className="flex-1 min-w-0">
+            return posLayout === 'vertical' ? (
+              <div className="flex gap-3 sm:gap-5 items-start mt-2">
+                <aside
+                  className="w-28 sm:w-32 shrink-0 flex flex-col items-center gap-3.5 sticky top-20 max-h-[calc(100vh-7rem)] overflow-y-auto py-1"
+                  role="tablist"
+                  aria-label="Staff POS categories"
+                >
+                  {categories.map(renderStaffCategoryButton)}
+                </aside>
+
+                <div className="flex-1 min-w-0">
+                  {loading ? (
+                    <div className="flex flex-col gap-2.5">
+                      {Array.from({ length: 6 }).map((_, i) => (
+                        <div key={i} className="skeleton-card h-20" />
+                      ))}
+                    </div>
+                  ) : items.length === 0 ? (
+                    <div className="empty-state">
+                      <span className="empty-icon">🍽️</span>
+                      <h3>No menu items found</h3>
+                      <p>Try selecting a different category</p>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col gap-2.5">
+                      {items.map((item) => (
+                        <MenuCard
+                          key={item._id || item.id}
+                          item={item}
+                          showPrice={showPrices}
+                          posCompact
+                          posLayout="vertical"
+                          onItemClick={(it) => setSelectedItem(it)}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-4 mt-2">
+                <div
+                  className="flex overflow-x-auto sm:flex-wrap gap-3 sm:gap-4 pb-2 pt-1 no-scrollbar items-start"
+                  role="tablist"
+                  aria-label="Staff POS categories"
+                >
+                  {categories.map(renderStaffCategoryButton)}
+                </div>
+
                 {loading ? (
-                  <div className="flex flex-col gap-2.5">
-                    {Array.from({ length: 6 }).map((_, i) => (
-                      <div key={i} className="skeleton-card h-20" />
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                    {Array.from({ length: 8 }).map((_, i) => (
+                      <div key={i} className="skeleton-card h-44" />
                     ))}
                   </div>
                 ) : items.length === 0 ? (
@@ -558,79 +609,22 @@ export default function Menu() {
                     <p>Try selecting a different category</p>
                   </div>
                 ) : (
-                  <div className="flex flex-col gap-2.5">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
                     {items.map((item) => (
                       <MenuCard
                         key={item._id || item.id}
                         item={item}
                         showPrice={showPrices}
                         posCompact
-                        posLayout="vertical"
+                        posLayout="horizontal"
                         onItemClick={(it) => setSelectedItem(it)}
                       />
                     ))}
                   </div>
                 )}
               </div>
-            </div>
-          ) : (
-            <div className="space-y-4 mt-2">
-              <div
-                className="flex flex-wrap gap-2.5"
-                role="tablist"
-                aria-label="Staff POS categories"
-              >
-                {categories.map((cat) => {
-                  const isActive = selectedCategory === cat.slug;
-                  return (
-                    <button
-                      key={cat._id || cat.id || cat.slug}
-                      type="button"
-                      role="tab"
-                      aria-selected={isActive}
-                      id={`tab-${cat.slug}`}
-                      onClick={() => handleCategoryChange(cat.slug)}
-                      className={`px-5 py-3 rounded-2xl text-base sm:text-lg font-extrabold transition flex items-center gap-2 border cursor-pointer ${
-                        isActive
-                          ? 'bg-[#2C1E16] text-white border-[#D4A017] shadow-md'
-                          : 'bg-white text-stone-900 border-stone-200 hover:border-amber-400'
-                      }`}
-                    >
-                      <span className="text-xl">{cat.icon}</span>
-                      <span>{cat.name}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {loading ? (
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-                  {Array.from({ length: 8 }).map((_, i) => (
-                    <div key={i} className="skeleton-card h-44" />
-                  ))}
-                </div>
-              ) : items.length === 0 ? (
-                <div className="empty-state">
-                  <span className="empty-icon">🍽️</span>
-                  <h3>No menu items found</h3>
-                  <p>Try selecting a different category</p>
-                </div>
-              ) : (
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-                  {items.map((item) => (
-                    <MenuCard
-                      key={item._id || item.id}
-                      item={item}
-                      showPrice={showPrices}
-                      posCompact
-                      posLayout="horizontal"
-                      onItemClick={(it) => setSelectedItem(it)}
-                    />
-                  ))}
-                </div>
-              )}
-            </div>
-          )
+            );
+          })()
         ) : (
           <>
             {/* Category Carousel / Sliding Tabs */}
