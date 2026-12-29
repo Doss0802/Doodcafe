@@ -5,7 +5,13 @@ import { resolveImageUrl } from '../utils/resolveImageUrl';
 import { flyToCart } from '../utils/flyToCart';
 import toast from 'react-hot-toast';
 
-export default function MenuCard({ item, onItemClick, showPrice = true }) {
+export default function MenuCard({
+  item,
+  onItemClick,
+  showPrice = true,
+  posCompact = false,
+  posLayout = 'horizontal',
+}) {
   const { items, addItem, updateQuantity, removeItem } = useCartStore();
 
   const itemId = getItemId(item);
@@ -50,6 +56,105 @@ export default function MenuCard({ item, onItemClick, showPrice = true }) {
     removeItem(itemId);
     toast.success(`${item.name} removed from cart`);
   };
+
+  if (posCompact) {
+    const isVerticalRow = posLayout === 'vertical';
+    return (
+      <article
+        id={`menu-item-${itemId || 'unknown'}`}
+        onClick={() => onItemClick && onItemClick(item)}
+        className={`bg-white border border-stone-200 rounded-2xl shadow-xs transition hover:border-amber-400 cursor-pointer ${
+          isUnavailable ? 'opacity-55 grayscale-[35%]' : ''
+        } ${
+          isVerticalRow
+            ? 'flex items-center justify-between gap-3 p-2.5 sm:p-3'
+            : 'flex flex-col justify-between gap-2.5 p-3'
+        }`}
+      >
+        <div className={`flex items-center gap-2.5 min-w-0 ${isVerticalRow ? 'flex-1' : ''}`}>
+          <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-stone-100 overflow-hidden shrink-0 flex items-center justify-center border border-stone-200">
+            {imageSrc ? (
+              <img
+                src={imageSrc}
+                alt={item.name}
+                className="menu-card-img w-full h-full object-cover"
+                loading="lazy"
+              />
+            ) : (
+              <span className="text-xl">{item.category?.icon || '🍽️'}</span>
+            )}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5">
+              <span
+                className={`inline-block w-2.5 h-2.5 rounded-full shrink-0 ${
+                  item.isVeg ? 'bg-emerald-600' : 'bg-rose-600'
+                }`}
+                title={item.isVeg ? 'Veg' : 'Non-Veg'}
+              />
+              <h3 className="text-sm sm:text-base font-extrabold text-stone-950 leading-snug line-clamp-2 m-0">
+                {item.name}
+              </h3>
+            </div>
+            <div className="flex items-center gap-2 mt-0.5">
+              {showPrice && item.show_prices_to_public !== false && (
+                <span className="text-sm font-black text-stone-900">₹{item.price}</span>
+              )}
+              {isUnavailable && (
+                <span className="px-1.5 py-0.5 rounded bg-stone-800 text-white text-[10px] font-bold">
+                  Unavailable
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="shrink-0 flex justify-end" onClick={(e) => e.stopPropagation()}>
+          {isUnavailable ? (
+            <button
+              type="button"
+              disabled
+              className="px-3 py-2 rounded-xl bg-stone-200 text-stone-500 text-xs font-bold cursor-not-allowed"
+            >
+              Unavailable
+            </button>
+          ) : cartItem ? (
+            <div className="inline-flex items-center gap-1.5 bg-amber-50 border border-amber-300 rounded-xl p-1">
+              <button
+                type="button"
+                onClick={handleDecrement}
+                aria-label="Decrease quantity"
+                className="w-8 h-8 rounded-lg bg-white border border-stone-200 flex items-center justify-center text-stone-900 font-bold cursor-pointer"
+              >
+                <Minus size={14} />
+              </button>
+              <span className="min-w-[20px] text-center text-sm font-black text-stone-950">
+                {cartItem.quantity}
+              </span>
+              <button
+                type="button"
+                onClick={handleIncrement}
+                aria-label="Increase quantity"
+                className="w-8 h-8 rounded-lg bg-[#2C1E16] text-white flex items-center justify-center font-bold cursor-pointer"
+              >
+                <Plus size={14} />
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              id={`add-to-cart-${itemId || 'unknown'}`}
+              onClick={handleAdd}
+              className="px-4 py-2 min-h-[38px] rounded-xl bg-[#2C1E16] hover:bg-[#432E22] text-white text-xs sm:text-sm font-extrabold inline-flex items-center gap-1 cursor-pointer"
+            >
+              <Plus size={15} />
+              <span>Add</span>
+            </button>
+          )}
+        </div>
+      </article>
+    );
+  }
 
   return (
     <article

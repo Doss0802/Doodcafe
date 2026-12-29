@@ -111,15 +111,18 @@ export default function Checkout() {
   const [tableNumber, setTableNumber] = useState(() => (isTableLocked ? String(urlTableNum) : ''));
   const [isOutOfDeliveryBoundary, setIsOutOfDeliveryBoundary] = useState(false);
 
-  // Customer Contact Fields (Required for Staff Verification)
-  const [customerName, setCustomerName] = useState(user?.name || '');
-  const [customerPhone, setCustomerPhone] = useState(user?.phone || '');
+  const isStaffPOS = user?.role === 'staff';
+
+  // Customer Contact Fields (Required for customers, optional for Staff POS walk-ins)
+  const [customerName, setCustomerName] = useState(() => (isStaffPOS ? '' : user?.name || ''));
+  const [customerPhone, setCustomerPhone] = useState(() => (isStaffPOS ? '' : user?.phone || ''));
   const [paymentOption, setPaymentOption] = useState('cod'); // 'cod' | 'paid' | 'pending'
 
   useEffect(() => {
+    if (isStaffPOS) return;
     if (user?.name && !customerName) setCustomerName(user.name);
     if (user?.phone && !customerPhone) setCustomerPhone(user.phone);
-  }, [user]);
+  }, [user, isStaffPOS]);
 
   // Post-order Confirmation & Unified Invoice Modal State
   const [showConfirmationModal, setShowConfirmationModal] = useState(false);
@@ -420,14 +423,14 @@ export default function Checkout() {
     }
 
     // 1. Customer Name Validation
-    if (!customerName || !customerName.trim()) {
+    if (!isStaffPOS && (!customerName || !customerName.trim())) {
       toast.error('Please enter customer full name');
       return;
     }
 
     // 2. 10-Digit Indian Mobile Number Validation
     const cleanPhone = (customerPhone || '').replace(/\D/g, '');
-    if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
+    if ((!isStaffPOS || cleanPhone.length > 0) && !/^[6-9]\d{9}$/.test(cleanPhone)) {
       toast.error('Please enter a valid 10-digit Indian mobile number (e.g. 9876543210)');
       return;
     }
@@ -458,12 +461,14 @@ export default function Checkout() {
       const resolvedMode = paymentOption === 'paid' ? 'upi' : 'cash';
       const resolvedTable = selectedOrderType === 'dine-in' ? String(tableNumber).trim() : null;
 
+      const resolvedCustomerName = customerName.trim() || (isStaffPOS ? 'Walk-in Customer' : '');
+
       let textAddress = '';
       const payload = {
         items: orderItems,
         orderType: selectedOrderType,
         tableNumber: resolvedTable,
-        customerName: customerName.trim(),
+        customerName: resolvedCustomerName,
         customerPhone: cleanPhone,
         paymentMode: resolvedMode,
         specialInstructions,
@@ -623,22 +628,22 @@ export default function Checkout() {
               <div className="address-inputs-grid">
                 <div className="form-field">
                   <label htmlFor="customer-name" className="input-label">
-                    Customer Name <span style={{ color: '#EF4444' }}>*</span>
+                    Customer Name {isStaffPOS ? <span className="text-xs font-normal text-stone-400">(Optional)</span> : <span style={{ color: '#EF4444' }}>*</span>}
                   </label>
                   <input
                     type="text"
                     id="customer-name"
                     className="form-input"
-                    placeholder="e.g. John Doe"
+                    placeholder={isStaffPOS ? 'Walk-in Customer' : 'e.g. John Doe'}
                     value={customerName}
                     onChange={(e) => setCustomerName(e.target.value)}
-                    required
+                    required={!isStaffPOS}
                     maxLength={100}
                   />
                 </div>
                 <div className="form-field">
                   <label htmlFor="customer-phone" className="input-label">
-                    10-Digit Mobile Number <span style={{ color: '#EF4444' }}>*</span>
+                    10-Digit Mobile Number {isStaffPOS ? <span className="text-xs font-normal text-stone-400">(Optional)</span> : <span style={{ color: '#EF4444' }}>*</span>}
                   </label>
                   <input
                     type="tel"
@@ -647,7 +652,7 @@ export default function Checkout() {
                     placeholder="e.g. 9876543210"
                     value={customerPhone}
                     onChange={(e) => setCustomerPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                    required
+                    required={!isStaffPOS}
                     maxLength={10}
                   />
                 </div>

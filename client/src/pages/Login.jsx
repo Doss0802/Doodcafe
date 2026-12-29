@@ -22,7 +22,7 @@ export default function Login() {
       } else if (user.role === 'admin' || user.role === 'manager') {
         navigate('/admin', { replace: true });
       } else if (user.role === 'staff') {
-        navigate('/staff/orders', { replace: true });
+        navigate('/menu', { replace: true });
       } else {
         navigate('/', { replace: true });
       }
@@ -59,7 +59,7 @@ export default function Login() {
       } else if (loggedUser?.role === 'admin' || loggedUser?.role === 'manager') {
         navigate('/admin', { replace: true });
       } else if (loggedUser?.role === 'staff') {
-        navigate('/staff/orders', { replace: true });
+        navigate('/menu', { replace: true });
       } else {
         navigate('/', { replace: true });
       }

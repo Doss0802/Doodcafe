@@ -56,7 +56,7 @@ export function PublicOnlyRoute({ children }) {
 
   if (isAuthenticated && user) {
     const isAdmin = ['admin', 'manager'].includes(user.role);
-    const target = isAdmin ? '/admin' : user.role === 'staff' ? '/staff/orders' : '/';
+    const target = isAdmin ? '/admin' : user.role === 'staff' ? '/menu' : '/';
     return <Navigate to={target} replace />;
   }
 

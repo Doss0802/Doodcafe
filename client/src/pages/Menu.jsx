@@ -1,7 +1,8 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { SlidersHorizontal, ArrowUpDown, ChevronLeft, ChevronRight, ArrowRight, X } from 'lucide-react';
+import { SlidersHorizontal, ArrowUpDown, ChevronLeft, ChevronRight, ArrowRight, X, LayoutGrid, List } from 'lucide-react';
 import useCartStore from '../store/cartStore';
+import useAuthStore from '../store/authStore';
 import { useOffersStore } from '../hooks/useOffers';
 import axiosInstance from '../api/axiosInstance';
 import MenuCard from '../components/MenuCard';
@@ -232,6 +233,9 @@ export default function Menu() {
     const q = params.toString();
     navigate(q ? `/checkout?${q}` : '/checkout');
   };
+  const user = useAuthStore((s) => s.user);
+  const isStaffPOS = user?.role === 'staff';
+  const [posLayout, setPosLayout] = useState('horizontal');
   const [items, setItems] = useState([]);
   const [categories, setCategories] = useState(DEFAULT_CATEGORIES);
   const [loading, setLoading] = useState(true);
@@ -477,76 +481,228 @@ export default function Menu() {
             <SlidersHorizontal size={14} />
             Veg Only
           </button>
-        </div>
 
-        {/* Category Carousel / Sliding Tabs */}
-        <div className="category-carousel-wrapper">
-          <button
-            type="button"
-            className={`carousel-arrow carousel-arrow-left ${!canScrollLeft ? 'carousel-arrow-hidden' : ''}`}
-            onClick={() => scrollCategories('left')}
-            aria-label="Scroll categories left"
-            tabIndex={canScrollLeft ? 0 : -1}
-          >
-            <ChevronLeft size={20} />
-          </button>
-
-          <div
-            className="category-tabs"
-            ref={categoryTabsRef}
-            role="tablist"
-            aria-label="Menu categories"
-          >
-            {categories.map((cat) => (
+          {isStaffPOS && (
+            <div className="inline-flex items-center rounded-xl bg-stone-200/80 p-1 gap-1" role="group" aria-label="Staff POS layout toggle">
               <button
-                key={cat._id || cat.id || cat.slug}
-                role="tab"
-                aria-selected={selectedCategory === cat.slug}
-                className={`cat-tab ${selectedCategory === cat.slug ? 'cat-tab-active' : ''}`}
-                id={`tab-${cat.slug}`}
-                onClick={() => handleCategoryChange(cat.slug)}
+                type="button"
+                onClick={() => setPosLayout('horizontal')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-extrabold inline-flex items-center gap-1.5 transition cursor-pointer ${
+                  posLayout === 'horizontal'
+                    ? 'bg-[#2C1E16] text-white shadow-xs'
+                    : 'text-stone-700 hover:bg-white/60'
+                }`}
               >
-                <span className="cat-icon">{cat.icon}</span>
-                <span className="cat-name">{cat.name}</span>
+                <LayoutGrid size={14} />
+                <span>Horizontal</span>
               </button>
-            ))}
-          </div>
-
-          <button
-            type="button"
-            className={`carousel-arrow carousel-arrow-right ${!canScrollRight ? 'carousel-arrow-hidden' : ''}`}
-            onClick={() => scrollCategories('right')}
-            aria-label="Scroll categories right"
-            tabIndex={canScrollRight ? 0 : -1}
-          >
-            <ChevronRight size={20} />
-          </button>
+              <button
+                type="button"
+                onClick={() => setPosLayout('vertical')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-extrabold inline-flex items-center gap-1.5 transition cursor-pointer ${
+                  posLayout === 'vertical'
+                    ? 'bg-[#2C1E16] text-white shadow-xs'
+                    : 'text-stone-700 hover:bg-white/60'
+                }`}
+              >
+                <List size={14} />
+                <span>Vertical</span>
+              </button>
+            </div>
+          )}
         </div>
 
-        {/* Dynamic Grid Cards Displaying Photo, Name, and Price */}
-        {loading ? (
-          <div className="menu-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {Array.from({ length: 8 }).map((_, i) => (
-              <div key={i} className="skeleton-card" />
-            ))}
-          </div>
-        ) : items.length === 0 ? (
-          <div className="empty-state">
-            <span className="empty-icon">🍽️</span>
-            <h3>No menu items found</h3>
-            <p>Try selecting a different category</p>
-          </div>
+        {/* Category + Items Area */}
+        {isStaffPOS ? (
+          posLayout === 'vertical' ? (
+            <div className="flex gap-3 sm:gap-4 items-start mt-2">
+              <aside
+                className="w-36 sm:w-48 shrink-0 flex flex-col gap-2 sticky top-20 max-h-[calc(100vh-7rem)] overflow-y-auto pr-1"
+                role="tablist"
+                aria-label="Staff POS categories"
+              >
+                {categories.map((cat) => {
+                  const isActive = selectedCategory === cat.slug;
+                  return (
+                    <button
+                      key={cat._id || cat.id || cat.slug}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      id={`tab-${cat.slug}`}
+                      onClick={() => handleCategoryChange(cat.slug)}
+                      className={`w-full text-left px-3.5 py-3 rounded-2xl text-sm sm:text-base font-extrabold transition flex items-center gap-2 border cursor-pointer ${
+                        isActive
+                          ? 'bg-[#2C1E16] text-white border-[#D4A017] shadow-md'
+                          : 'bg-white text-stone-900 border-stone-200 hover:border-amber-400'
+                      }`}
+                    >
+                      <span className="text-lg shrink-0">{cat.icon}</span>
+                      <span className="leading-tight break-words">{cat.name}</span>
+                    </button>
+                  );
+                })}
+              </aside>
+
+              <div className="flex-1 min-w-0">
+                {loading ? (
+                  <div className="flex flex-col gap-2.5">
+                    {Array.from({ length: 6 }).map((_, i) => (
+                      <div key={i} className="skeleton-card h-20" />
+                    ))}
+                  </div>
+                ) : items.length === 0 ? (
+                  <div className="empty-state">
+                    <span className="empty-icon">🍽️</span>
+                    <h3>No menu items found</h3>
+                    <p>Try selecting a different category</p>
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-2.5">
+                    {items.map((item) => (
+                      <MenuCard
+                        key={item._id || item.id}
+                        item={item}
+                        showPrice={showPrices}
+                        posCompact
+                        posLayout="vertical"
+                        onItemClick={(it) => setSelectedItem(it)}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-4 mt-2">
+              <div
+                className="flex flex-wrap gap-2.5"
+                role="tablist"
+                aria-label="Staff POS categories"
+              >
+                {categories.map((cat) => {
+                  const isActive = selectedCategory === cat.slug;
+                  return (
+                    <button
+                      key={cat._id || cat.id || cat.slug}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      id={`tab-${cat.slug}`}
+                      onClick={() => handleCategoryChange(cat.slug)}
+                      className={`px-5 py-3 rounded-2xl text-base sm:text-lg font-extrabold transition flex items-center gap-2 border cursor-pointer ${
+                        isActive
+                          ? 'bg-[#2C1E16] text-white border-[#D4A017] shadow-md'
+                          : 'bg-white text-stone-900 border-stone-200 hover:border-amber-400'
+                      }`}
+                    >
+                      <span className="text-xl">{cat.icon}</span>
+                      <span>{cat.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {loading ? (
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                  {Array.from({ length: 8 }).map((_, i) => (
+                    <div key={i} className="skeleton-card h-44" />
+                  ))}
+                </div>
+              ) : items.length === 0 ? (
+                <div className="empty-state">
+                  <span className="empty-icon">🍽️</span>
+                  <h3>No menu items found</h3>
+                  <p>Try selecting a different category</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                  {items.map((item) => (
+                    <MenuCard
+                      key={item._id || item.id}
+                      item={item}
+                      showPrice={showPrices}
+                      posCompact
+                      posLayout="horizontal"
+                      onItemClick={(it) => setSelectedItem(it)}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          )
         ) : (
-          <div className="menu-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {items.map((item) => (
-              <MenuCard
-                key={item._id || item.id}
-                item={item}
-                showPrice={showPrices}
-                onItemClick={(it) => setSelectedItem(it)}
-              />
-            ))}
-          </div>
+          <>
+            {/* Category Carousel / Sliding Tabs */}
+            <div className="category-carousel-wrapper">
+              <button
+                type="button"
+                className={`carousel-arrow carousel-arrow-left ${!canScrollLeft ? 'carousel-arrow-hidden' : ''}`}
+                onClick={() => scrollCategories('left')}
+                aria-label="Scroll categories left"
+                tabIndex={canScrollLeft ? 0 : -1}
+              >
+                <ChevronLeft size={20} />
+              </button>
+
+              <div
+                className="category-tabs"
+                ref={categoryTabsRef}
+                role="tablist"
+                aria-label="Menu categories"
+              >
+                {categories.map((cat) => (
+                  <button
+                    key={cat._id || cat.id || cat.slug}
+                    role="tab"
+                    aria-selected={selectedCategory === cat.slug}
+                    className={`cat-tab ${selectedCategory === cat.slug ? 'cat-tab-active' : ''}`}
+                    id={`tab-${cat.slug}`}
+                    onClick={() => handleCategoryChange(cat.slug)}
+                  >
+                    <span className="cat-icon">{cat.icon}</span>
+                    <span className="cat-name">{cat.name}</span>
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                className={`carousel-arrow carousel-arrow-right ${!canScrollRight ? 'carousel-arrow-hidden' : ''}`}
+                onClick={() => scrollCategories('right')}
+                aria-label="Scroll categories right"
+                tabIndex={canScrollRight ? 0 : -1}
+              >
+                <ChevronRight size={20} />
+              </button>
+            </div>
+
+            {/* Dynamic Grid Cards Displaying Photo, Name, and Price */}
+            {loading ? (
+              <div className="menu-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {Array.from({ length: 8 }).map((_, i) => (
+                  <div key={i} className="skeleton-card" />
+                ))}
+              </div>
+            ) : items.length === 0 ? (
+              <div className="empty-state">
+                <span className="empty-icon">🍽️</span>
+                <h3>No menu items found</h3>
+                <p>Try selecting a different category</p>
+              </div>
+            ) : (
+              <div className="menu-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {items.map((item) => (
+                  <MenuCard
+                    key={item._id || item.id}
+                    item={item}
+                    showPrice={showPrices}
+                    onItemClick={(it) => setSelectedItem(it)}
+                  />
+                ))}
+              </div>
+            )}
+          </>
         )}
 
         {/* Item Quick View Modal */}

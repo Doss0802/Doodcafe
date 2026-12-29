@@ -41,12 +41,12 @@ const orderValidation = [
     .isIn(['cash', 'upi'])
     .withMessage('Invalid payment mode. Only cash and upi are supported.'),
   body('customerName')
-    .optional()
+    .optional({ nullable: true, checkFalsy: true })
     .trim()
     .isLength({ min: 1, max: 100 })
     .withMessage('Customer name must be between 1 and 100 characters'),
   body('customerPhone')
-    .optional()
+    .optional({ nullable: true, checkFalsy: true })
     .trim()
     .matches(/^[6-9]\d{9}$/)
     .withMessage('Please provide a valid 10-digit Indian mobile number'),
