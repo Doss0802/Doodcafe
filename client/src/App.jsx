@@ -76,7 +76,8 @@ function AuthRedirectListener({ enabled }) {
 
 function ConditionalFooter() {
   const location = useLocation();
-  if ((location?.pathname || '').startsWith('/staff')) return null;
+  const path = location?.pathname || '';
+  if (path.startsWith('/staff') || path.startsWith('/admin/printers')) return null;
   return <Footer />;
 }
 

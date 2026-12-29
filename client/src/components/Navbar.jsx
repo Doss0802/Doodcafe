@@ -86,12 +86,12 @@ export default function Navbar() {
         </Link>
 
         {/* Desktop Nav */}
-        <nav className="navbar-links">
+        <nav className="navbar-links gap-1.5 lg:gap-3">
           {navLinks.map((link) => (
             <Link
               key={link.path}
               to={link.path}
-              className={`nav-link ${isActive(link.path) ? 'nav-link-active' : ''}`}
+              className={`nav-link whitespace-nowrap text-xs lg:text-sm px-2.5 py-1.5 ${isActive(link.path) ? 'nav-link-active' : ''}`}
               onClick={link.path === '/menu' ? handleCafeMenuClick : undefined}
             >
               <span className="cursive-nav-text">{link.label}</span>
@@ -100,7 +100,7 @@ export default function Navbar() {
           {isAuthenticated && ['admin', 'manager', 'staff'].includes(user?.role) && (
             <Link
               to="/staff/orders"
-              className={`nav-link ${isActive('/staff/orders') ? 'nav-link-active' : ''} inline-flex items-center gap-1.5`}
+              className={`nav-link whitespace-nowrap text-xs lg:text-sm px-2.5 py-1.5 ${isActive('/staff/orders') ? 'nav-link-active' : ''} inline-flex items-center gap-1.5`}
               id="nav-link-staff-orders"
             >
               <span className="cursive-nav-text text-amber-500 font-bold">
@@ -116,7 +116,7 @@ export default function Navbar() {
           {isAuthenticated && user?.role === 'admin' && (
             <Link
               to="/admin/menu-management"
-              className={`nav-link ${isActive('/admin/menu-management') ? 'nav-link-active' : ''}`}
+              className={`nav-link whitespace-nowrap text-xs lg:text-sm px-2.5 py-1.5 ${isActive('/admin/menu-management') ? 'nav-link-active' : ''}`}
               id="nav-link-menu-management"
             >
               <span className="cursive-nav-text text-amber-500 font-bold">
@@ -127,7 +127,7 @@ export default function Navbar() {
           {isAuthenticated && ['admin', 'manager', 'staff'].includes(user?.role) && (
             <Link
               to={user?.role === 'admin' ? '/admin/printers' : '/staff/printers'}
-              className={`nav-link ${isActive('/admin/printers') || isActive('/staff/printers') ? 'nav-link-active' : ''}`}
+              className={`nav-link whitespace-nowrap text-xs lg:text-sm px-2.5 py-1.5 ${isActive('/admin/printers') || isActive('/staff/printers') ? 'nav-link-active' : ''}`}
               id="nav-link-printers"
             >
               <span className="cursive-nav-text text-amber-500 font-bold">

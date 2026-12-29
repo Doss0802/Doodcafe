@@ -9,7 +9,6 @@ import {
   ChefHat,
   Receipt,
   ArrowLeft,
-  Info,
   CheckCircle2,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -301,16 +300,6 @@ export default function PrinterSettings() {
                 </p>
               </div>
             </div>
-          </div>
-        </div>
-
-        {/* Classic BT vs BLE Info Note */}
-        <div className="p-4 rounded-2xl bg-amber-50/80 border border-amber-200 flex items-start gap-3 text-xs sm:text-sm text-[#5C4033]">
-          <Info size={18} className="text-amber-700 shrink-0 mt-0.5" />
-          <div>
-            <strong className="text-[#2C1E16]">Classic Bluetooth (GLPrinter SPP) vs BLE:</strong>{' '}
-            Use <strong>Bluetooth (BLE)</strong> for direct silent printing to BLE thermal printers on Chrome Android/Desktop.
-            For Classic Bluetooth SPP printers (such as GLPrinter) or iOS/iPad, select <strong>System / OS Print</strong> (or RawBT Print Service) — if BLE is disconnected, printing automatically falls back to the OS Print Dialog.
           </div>
         </div>
 
