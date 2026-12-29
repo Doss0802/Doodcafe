@@ -32,6 +32,8 @@ const connectDB = async () => {
       await sequelize.query('ALTER TABLE "users" ALTER COLUMN "refreshToken" TYPE TEXT;');
       await sequelize.query('ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "staffNumber" VARCHAR(50);');
       await sequelize.query('ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "dob" DATE;');
+      await sequelize.query('ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "username" VARCHAR(50);');
+      await sequelize.query('ALTER TABLE "users" ALTER COLUMN "email" DROP NOT NULL;');
     } catch (_) {
       // users table may not exist yet on a fresh DB — sync() will create it below
     }
@@ -82,6 +84,7 @@ const connectDB = async () => {
       await sequelize.query('CREATE INDEX IF NOT EXISTS "orders_paytm_order_id_idx" ON "orders" ("paytmOrderId");');
       await sequelize.query('CREATE INDEX IF NOT EXISTS "orders_transaction_id_idx" ON "orders" ("transactionId");');
       await sequelize.query('CREATE INDEX IF NOT EXISTS "offer_images_offer_id_idx" ON "offer_images" ("offerId");');
+      await sequelize.query('CREATE UNIQUE INDEX IF NOT EXISTS "users_username_unique" ON "users" ("username") WHERE "username" IS NOT NULL;');
     } catch {
       // Indexes may already exist
     }

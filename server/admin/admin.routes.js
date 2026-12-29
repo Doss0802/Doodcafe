@@ -159,7 +159,12 @@ router.post(
     body('staffNumber').optional({ nullable: true, checkFalsy: true }).trim().isLength({ max: 50 }),
     body('phone').optional({ nullable: true, checkFalsy: true }).trim().isLength({ max: 15 }),
     body('dob').optional({ nullable: true, checkFalsy: true }).isISO8601().withMessage('Valid date of birth is required'),
-    body('email').trim().isEmail().withMessage('Valid email address is required'),
+    body('username')
+      .trim()
+      .notEmpty().withMessage('Staff username is required')
+      .isLength({ min: 2, max: 50 }).withMessage('Username must be between 2 and 50 characters')
+      .matches(/^[a-zA-Z0-9._-]+$/).withMessage('Username can only contain letters, numbers, dots, underscores, and hyphens'),
+    body('email').optional({ nullable: true, checkFalsy: true }).trim().isEmail().withMessage('Valid email address is required'),
     body('password').isLength({ min: 6, max: 128 }).withMessage('Password must be at least 6 characters'),
   ],
   validate,

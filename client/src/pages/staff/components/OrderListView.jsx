@@ -92,17 +92,17 @@ export default function OrderListView({
               <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-stone-100">
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="font-extrabold text-stone-900 font-mono text-base">
+                    <span className="font-black text-stone-950 font-mono text-base sm:text-lg">
                       {orderNo}
                     </span>
                     {orderType === 'dine-in' && (
-                      <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-blue-600 text-white">
+                      <span className="px-2.5 py-0.5 rounded-md text-sm font-black bg-blue-600 text-white">
                         {tableNum ? `Table ${tableNum}` : 'Table not set'}
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center gap-1 text-[11px] text-stone-400 mt-0.5 font-medium">
-                    <Clock size={11} />
+                  <div className="flex items-center gap-1 text-xs sm:text-sm text-stone-700 mt-0.5 font-bold">
+                    <Clock size={12} />
                     <span>{formatTimeIST(ord.createdAt, showDate)}</span>
                   </div>
                 </div>
@@ -124,24 +124,24 @@ export default function OrderListView({
               </div>
 
               {/* Customer & Delivery Address */}
-              <div className="flex items-center justify-between gap-2 text-xs flex-wrap">
+              <div className="flex items-center justify-between gap-2 text-sm sm:text-base flex-wrap">
                 <span className="font-bold text-stone-900">{customerName}</span>
                 {customerPhone ? (
                   <a
                     href={`tel:${customerPhone}`}
-                    className="font-bold text-amber-600 hover:text-amber-700 inline-flex items-center gap-1 bg-amber-50 px-2 py-1 rounded-md min-h-[32px]"
+                    className="font-bold text-amber-800 hover:text-amber-900 inline-flex items-center gap-1 bg-amber-50 px-2.5 py-1 rounded-md min-h-[32px] text-sm sm:text-base"
                   >
-                    <Phone size={12} />
+                    <Phone size={13} />
                     <span>{customerPhone}</span>
                   </a>
                 ) : (
-                  <span className="text-stone-400">No phone</span>
+                  <span className="text-stone-600 font-semibold text-xs sm:text-sm">No phone</span>
                 )}
               </div>
 
               {orderType === 'delivery' && address && (
-                <div className="flex items-start gap-1.5 text-xs text-stone-600 bg-stone-50 px-2.5 py-1.5 rounded-xl break-words">
-                  <MapPin size={13} className="text-stone-400 mt-0.5 shrink-0" />
+                <div className="flex items-start gap-1.5 text-xs sm:text-sm font-semibold text-stone-800 bg-stone-50 px-2.5 py-1.5 rounded-xl break-words">
+                  <MapPin size={14} className="text-stone-600 mt-0.5 shrink-0" />
                   <span className="min-w-0">{address}</span>
                 </div>
               )}
@@ -151,9 +151,9 @@ export default function OrderListView({
                 {items.map((it, idx) => (
                   <span
                     key={idx}
-                    className="inline-block py-1 px-2.5 bg-stone-100 rounded-lg text-xs font-semibold text-stone-800"
+                    className="inline-block py-1 px-2.5 bg-stone-100 rounded-lg text-sm sm:text-base font-extrabold text-stone-950"
                   >
-                    {it.name} <strong className="text-amber-700">×{it.quantity}</strong>
+                    {it.name} <strong className="text-amber-900">×{it.quantity}</strong>
                   </span>
                 ))}
               </div>
@@ -163,10 +163,10 @@ export default function OrderListView({
               {/* Total & Bill Actions */}
               <div className="pt-2.5 border-t border-stone-100 flex items-center justify-between gap-2 flex-wrap">
                 <div>
-                  <span className="text-[10px] text-stone-400 uppercase tracking-widest font-extrabold block">
+                  <span className="text-xs sm:text-sm text-stone-700 uppercase tracking-widest font-bold block">
                     Total
                   </span>
-                  <span className="text-base font-extrabold text-stone-900 font-mono">
+                  <span className="text-base sm:text-lg font-black text-stone-950 font-mono">
                     ₹{Number(ord.totalAmount || 0).toLocaleString('en-IN')}
                   </span>
                 </div>

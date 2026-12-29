@@ -34,11 +34,9 @@ export default function Login() {
     const newErrors = {};
 
     if (!email.trim()) {
-      newErrors.email = 'Email address is required';
+      newErrors.email = 'Email or username is required';
     } else if (email.length > 100) {
-      newErrors.email = 'Email cannot exceed 100 characters';
-    } else if (!/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(email.trim())) {
-      newErrors.email = 'Please enter a valid email format';
+      newErrors.email = 'Login ID cannot exceed 100 characters';
     }
 
     if (!password) {
@@ -85,13 +83,13 @@ export default function Login() {
         <form onSubmit={handleSubmit} className="auth-form" id="login-form" noValidate>
           <div className="form-group">
             <label htmlFor="login-email" className="form-label">
-              <Mail size={14} /> Email Address
+              <Mail size={14} /> Email or Staff Username
             </label>
             <input
               id="login-email"
-              type="email"
+              type="text"
               className={`form-input ${errors.email ? 'form-input-error' : ''}`}
-              placeholder="you@example.com"
+              placeholder="you@example.com or staff1"
               value={email}
               onChange={(e) => {
                 setEmail(e.target.value);
@@ -99,7 +97,7 @@ export default function Login() {
               }}
               required
               maxLength={100}
-              autoComplete="email"
+              autoComplete="username"
             />
             {errors.email && (
               <span className="form-field-error" style={{ color: '#ef4444', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px' }}>

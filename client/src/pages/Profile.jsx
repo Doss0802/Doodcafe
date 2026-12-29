@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { UserCircle2, Mail, Phone, ShoppingBag, ArrowRight, Edit3, Users } from 'lucide-react';
+import { UserCircle2, Mail, Phone, ShoppingBag, ArrowRight, Edit3 } from 'lucide-react';
 import axiosInstance from '../api/axiosInstance';
 import useAuthStore from '../store/authStore';
 
@@ -88,19 +88,11 @@ export default function Profile() {
 
             {/* Quick nav buttons */}
             <div className="pf-quick-links">
-              {(profile.role || storeUser?.role) === 'admin' ? (
-                <Link to="/admin/staffs" className="pf-quick-btn" id="pf-my-staffs-btn">
-                  <Users size={15} />
-                  My Staffs
-                  <ArrowRight size={13} className="pf-quick-arrow" />
-                </Link>
-              ) : (
-                <Link to="/orders" className="pf-quick-btn" id="pf-view-orders-btn">
-                  <ShoppingBag size={15} />
-                  My Orders
-                  <ArrowRight size={13} className="pf-quick-arrow" />
-                </Link>
-              )}
+              <Link to="/orders" className="pf-quick-btn" id="pf-view-orders-btn">
+                <ShoppingBag size={15} />
+                My Orders
+                <ArrowRight size={13} className="pf-quick-arrow" />
+              </Link>
             </div>
           </div>
 

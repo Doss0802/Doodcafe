@@ -143,15 +143,15 @@ export default function StaffLiveKitchen({
                   <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-stone-100">
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-base font-extrabold text-stone-900 tracking-tight font-mono">
+                        <span className="text-base sm:text-lg font-black text-stone-950 tracking-tight font-mono">
                           {ord.billNumber || `#ORD-${ord.orderNumber || (orderId ? String(orderId).slice(-5) : '1')}`}
                         </span>
-                        <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-stone-100 text-stone-700 capitalize">
+                        <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-stone-100 text-stone-800 capitalize">
                           {ord.orderType || 'Order'}
                         </span>
                       </div>
-                      <span className="text-[11px] text-stone-400 flex items-center gap-1 mt-0.5 font-medium">
-                        <Clock size={11} />
+                      <span className="text-xs sm:text-sm text-stone-700 flex items-center gap-1 mt-0.5 font-bold">
+                        <Clock size={12} />
                         {getElapsedTime(ord.createdAt)}
                       </span>
                     </div>
@@ -169,10 +169,10 @@ export default function StaffLiveKitchen({
                     {items.map((it, idx) => (
                       <div
                         key={idx}
-                        className="flex items-center justify-between text-xs py-1 px-2.5 rounded-xl bg-stone-50/80 font-medium"
+                        className="flex items-center justify-between text-sm sm:text-base py-1.5 px-2.5 rounded-xl bg-stone-50/80 font-extrabold"
                       >
-                        <span className="font-bold text-stone-900">{it.name}</span>
-                        <span className="font-extrabold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-lg text-[11px]">
+                        <span className="font-extrabold text-stone-950">{it.name}</span>
+                        <span className="font-black text-amber-900 bg-amber-100 px-2.5 py-0.5 rounded-lg text-sm sm:text-base">
                           ×{it.quantity}
                         </span>
                       </div>

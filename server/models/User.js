@@ -18,13 +18,25 @@ const User = sequelize.define('User', {
   },
   email: {
     type: DataTypes.STRING(100),
-    allowNull: false,
+    allowNull: true,
     unique: { msg: 'Email address already in use' },
     validate: {
-      isEmail: { msg: 'Please provide a valid email address' },
+      isValidEmailIfPresent(value) {
+        if (value !== null && value !== undefined && value !== '' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+          throw new Error('Please provide a valid email address');
+        }
+      },
     },
     set(value) {
-      if (value) this.setDataValue('email', value.toLowerCase().trim());
+      this.setDataValue('email', value ? String(value).toLowerCase().trim() : null);
+    },
+  },
+  username: {
+    type: DataTypes.STRING(50),
+    allowNull: true,
+    unique: true,
+    set(value) {
+      this.setDataValue('username', value ? String(value).toLowerCase().trim() : null);
     },
   },
   password: {

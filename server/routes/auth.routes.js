@@ -33,11 +33,20 @@ const registerValidation = [
 
 const loginValidation = [
   body('email')
+    .optional({ checkFalsy: true })
     .trim()
-    .notEmpty().withMessage('Email is required')
-    .isLength({ max: 100 }).withMessage('Email cannot exceed 100 characters')
-    .isEmail().withMessage('Valid email address is required')
-    .normalizeEmail(),
+    .isLength({ max: 100 }).withMessage('Login ID cannot exceed 100 characters'),
+  body('identifier')
+    .optional({ checkFalsy: true })
+    .trim()
+    .isLength({ max: 100 }).withMessage('Login ID cannot exceed 100 characters'),
+  body().custom((_, { req }) => {
+    const loginId = String(req.body?.identifier || req.body?.email || '').trim();
+    if (!loginId) {
+      throw new Error('Email or username is required');
+    }
+    return true;
+  }),
   body('password')
     .notEmpty().withMessage('Password is required')
     .isLength({ max: 128 }).withMessage('Password cannot exceed 128 characters'),

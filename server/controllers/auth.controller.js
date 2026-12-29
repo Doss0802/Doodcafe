@@ -1,4 +1,5 @@
 const { validationResult } = require('express-validator');
+const { Op } = require('sequelize');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const User = require('../models/User');
@@ -99,16 +100,19 @@ const login = async (req, res, next) => {
       });
     }
 
-    const { email, password } = req.body;
+    const { email, identifier, password } = req.body;
+    const loginId = String(identifier || email || '').trim().toLowerCase();
 
-    const user = await User.findOne({ 
-      where: { email },
-      attributes: ['id', 'name', 'email', 'password', 'role'] 
+    const user = await User.findOne({
+      where: {
+        [Op.or]: [{ email: loginId }, { username: loginId }],
+      },
+      attributes: ['id', 'name', 'email', 'username', 'phone', 'password', 'role'],
     });
     if (!user) {
       return ApiResponse.error(res, {
         statusCode: 401,
-        message: 'Invalid email or password',
+        message: 'Invalid email/username or password',
       });
     }
 
@@ -156,6 +160,7 @@ const login = async (req, res, next) => {
           id: user.id,
           name: user.name,
           email: user.email,
+          username: user.username || null,
           phone: user.phone || null,
           role: user.role,
         },
@@ -286,7 +291,7 @@ const getMe = async (req, res, next) => {
   try {
     const userId = req.user?.id || req.user?._id;
     const user = await User.findByPk(userId, {
-      attributes: ['id', 'name', 'email', 'phone', 'role'],
+      attributes: ['id', 'name', 'email', 'username', 'phone', 'role'],
     });
     if (!user) {
       return ApiResponse.error(res, { statusCode: 404, message: 'User not found.' });
@@ -298,6 +303,7 @@ const getMe = async (req, res, next) => {
           id: user.id,
           name: user.name,
           email: user.email,
+          username: user.username || null,
           phone: user.phone ?? null,
           role: user.role || 'customer',
         },

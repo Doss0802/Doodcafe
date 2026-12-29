@@ -508,7 +508,7 @@ const getAdminStaff = async (req, res, next) => {
   try {
     const staffList = await User.findAll({
       where: { role: 'staff' },
-      attributes: ['id', 'name', 'staffNumber', 'phone', 'dob', 'email', 'createdAt'],
+      attributes: ['id', 'name', 'staffNumber', 'phone', 'dob', 'username', 'email', 'createdAt'],
       order: [['createdAt', 'DESC']],
     });
 
@@ -523,15 +523,33 @@ const getAdminStaff = async (req, res, next) => {
 
 const createAdminStaff = async (req, res, next) => {
   try {
-    const { name, staffNumber, phone, dob, email, password } = req.body;
-    const normalizedEmail = String(email || '').trim().toLowerCase();
+    const { name, staffNumber, phone, dob, username, email, password } = req.body;
+    const normalizedUsername = String(username || '').trim().toLowerCase();
+    const normalizedEmail = email ? String(email).trim().toLowerCase() : null;
 
-    const existing = await User.findOne({ where: { email: normalizedEmail } });
-    if (existing) {
+    if (!normalizedUsername) {
+      return ApiResponse.error(res, {
+        statusCode: 400,
+        message: 'Staff username is required.',
+      });
+    }
+
+    const existingUsername = await User.findOne({ where: { username: normalizedUsername } });
+    if (existingUsername) {
       return ApiResponse.error(res, {
         statusCode: 409,
-        message: 'An account with this email already exists.',
+        message: 'This staff username is already taken.',
       });
+    }
+
+    if (normalizedEmail) {
+      const existingEmail = await User.findOne({ where: { email: normalizedEmail } });
+      if (existingEmail) {
+        return ApiResponse.error(res, {
+          statusCode: 409,
+          message: 'An account with this email already exists.',
+        });
+      }
     }
 
     const staffUser = await User.create({
@@ -539,6 +557,7 @@ const createAdminStaff = async (req, res, next) => {
       staffNumber: staffNumber ? String(staffNumber).trim() : null,
       phone: phone ? String(phone).trim() : null,
       dob: dob || null,
+      username: normalizedUsername,
       email: normalizedEmail,
       password,
       role: 'staff',
@@ -553,6 +572,7 @@ const createAdminStaff = async (req, res, next) => {
         staffNumber: staffUser.staffNumber,
         phone: staffUser.phone,
         dob: staffUser.dob,
+        username: staffUser.username,
         email: staffUser.email,
         role: staffUser.role,
         createdAt: staffUser.createdAt,

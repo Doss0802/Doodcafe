@@ -1222,14 +1222,14 @@ function TakeawayOrderCard({
         {/* Header: Bill / Order No & Status */}
         <div className="flex items-start justify-between gap-3 pb-3 border-b border-stone-100">
           <div>
-            <span className="text-[10px] font-extrabold text-stone-400 uppercase tracking-widest block">
+            <span className="text-xs sm:text-sm font-bold text-stone-700 uppercase tracking-widest block">
               Bill / Order No
             </span>
-            <div className="text-lg sm:text-xl font-extrabold text-stone-900 tracking-tight flex items-center gap-2 font-mono">
+            <div className="text-base sm:text-lg font-black text-stone-950 tracking-tight flex items-center gap-2 font-mono">
               <span>{order.billNumber || `#ORD-${order.orderNumber}`}</span>
             </div>
-            <span className="text-xs text-stone-400 flex items-center gap-1 mt-0.5">
-              <Clock size={12} />
+            <span className="text-xs sm:text-sm font-bold text-stone-700 flex items-center gap-1 mt-0.5">
+              <Clock size={13} />
               {new Date(order.createdAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
             </span>
           </div>
@@ -1261,42 +1261,42 @@ function TakeawayOrderCard({
         </div>
 
         {/* Customer Details: Name, Phone, Location */}
-        <div className="py-3.5 space-y-2 border-b border-stone-100 text-sm">
+        <div className="py-3.5 space-y-2 border-b border-stone-100 text-sm sm:text-base">
           <div className="flex items-center justify-between">
-            <span className="text-stone-500 font-medium text-xs">Customer Name:</span>
+            <span className="text-stone-700 font-bold text-xs sm:text-sm">Customer Name:</span>
             <span className="font-bold text-stone-900">{order.customerName || 'Customer'}</span>
           </div>
 
           <div className="flex items-center justify-between">
-            <span className="text-stone-500 font-medium text-xs">Phone Number:</span>
+            <span className="text-stone-700 font-bold text-xs sm:text-sm">Phone Number:</span>
             {order.customerPhone ? (
               <a
                 href={`tel:${order.customerPhone}`}
-                className="font-bold text-amber-600 hover:text-amber-700 flex items-center gap-1 bg-amber-50 px-2 py-0.5 rounded-md min-h-[32px]"
+                className="font-bold text-amber-800 hover:text-amber-900 flex items-center gap-1 bg-amber-50 px-2.5 py-1 rounded-md min-h-[32px] text-sm sm:text-base"
                 title="Tap to call customer"
               >
-                <Phone size={13} />
+                <Phone size={14} />
                 <span>{order.customerPhone}</span>
               </a>
             ) : (
-              <span className="text-stone-400 text-xs">Not Provided</span>
+              <span className="text-stone-600 font-semibold text-xs sm:text-sm">Not Provided</span>
             )}
           </div>
         </div>
 
         {/* Food Items Ordered (name x qty) */}
         <div className="py-3">
-          <span className="text-[11px] font-bold text-stone-400 uppercase tracking-wider block mb-2">
+          <span className="text-xs sm:text-sm font-bold text-stone-700 uppercase tracking-wider block mb-2">
             Ordered Items
           </span>
           <div className="space-y-1.5 max-h-40 overflow-y-auto">
             {order.items?.map((it, idx) => (
               <div
                 key={idx}
-                className="flex items-center justify-between py-1 px-2.5 rounded-lg bg-stone-50 text-xs font-medium"
+                className="flex items-center justify-between py-1.5 px-2.5 rounded-lg bg-stone-50 text-sm sm:text-base font-extrabold"
               >
-                <span className="text-stone-800 font-semibold">{it.name}</span>
-                <span className="font-extrabold text-amber-700 bg-amber-100/70 px-2 py-0.5 rounded-md">
+                <span className="text-stone-950 font-extrabold">{it.name}</span>
+                <span className="font-black text-amber-900 bg-amber-100 px-2.5 py-0.5 rounded-md text-sm sm:text-base">
                   × {it.quantity}
                 </span>
               </div>
@@ -1421,18 +1421,18 @@ function DineInOrderCard({ order, onStatusChange, actionLoadingId, onMarkPaid, a
         <div className="flex items-start justify-between gap-2 pb-3 border-b border-stone-100">
           <div>
             <div className="flex items-center gap-2 mb-1 flex-wrap">
-              <span className="px-2.5 py-0.5 rounded-md text-xs font-black bg-blue-600 text-white shadow-xs">
+              <span className="px-2.5 py-0.5 rounded-md text-sm font-black bg-blue-600 text-white shadow-xs">
                 {tableNum ? `Table ${tableNum}` : 'Table not set'}
               </span>
-              <span className="text-[10px] font-extrabold text-stone-400 uppercase tracking-widest">
+              <span className="text-xs sm:text-sm font-bold text-stone-700 uppercase tracking-widest">
                 Dine-in
               </span>
             </div>
-            <div className="text-base sm:text-lg font-extrabold text-stone-900 tracking-tight font-mono">
+            <div className="text-base sm:text-lg font-black text-stone-950 tracking-tight font-mono">
               {order.billNumber || (order.orderNumber ? `#ORD-${order.orderNumber}` : `#${String(orderId).slice(-5)}`)}
             </div>
-            <span className="text-[11px] text-stone-400 flex items-center gap-1 mt-0.5">
-              <Clock size={11} />
+            <span className="text-xs sm:text-sm font-bold text-stone-700 flex items-center gap-1 mt-0.5">
+              <Clock size={12} />
               {order.createdAt ? new Date(order.createdAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : 'Just now'}
             </span>
           </div>
@@ -1467,9 +1467,9 @@ function DineInOrderCard({ order, onStatusChange, actionLoadingId, onMarkPaid, a
         </div>
 
         {/* Customer Details: Name & Phone */}
-        <div className="py-2.5 border-b border-stone-100 flex items-center justify-between text-xs text-stone-700">
+        <div className="py-2.5 border-b border-stone-100 flex items-center justify-between text-sm sm:text-base text-stone-900">
           <div className="min-w-0 flex-1">
-            <span className="text-[10px] text-stone-400 uppercase tracking-widest font-extrabold block">
+            <span className="text-xs sm:text-sm text-stone-700 uppercase tracking-widest font-bold block">
               Customer
             </span>
             <span className="font-bold text-stone-900 truncate block">
@@ -1477,37 +1477,37 @@ function DineInOrderCard({ order, onStatusChange, actionLoadingId, onMarkPaid, a
             </span>
           </div>
           <div className="text-right shrink-0 ml-3">
-            <span className="text-[10px] text-stone-400 uppercase tracking-widest font-extrabold block">
+            <span className="text-xs sm:text-sm text-stone-700 uppercase tracking-widest font-bold block">
               Phone
             </span>
             {customerPhone ? (
               <a
                 href={`tel:${customerPhone}`}
-                className="font-bold text-amber-600 hover:text-amber-700 inline-flex items-center gap-1 bg-amber-50 px-2 py-0.5 rounded-md"
+                className="font-bold text-amber-800 hover:text-amber-900 inline-flex items-center gap-1 bg-amber-50 px-2.5 py-0.5 rounded-md text-sm sm:text-base"
                 title="Tap to call customer"
               >
-                <Phone size={11} />
+                <Phone size={13} />
                 <span>{customerPhone}</span>
               </a>
             ) : (
-              <span className="text-stone-400 italic">No phone</span>
+              <span className="text-stone-600 font-semibold italic text-xs sm:text-sm">No phone</span>
             )}
           </div>
         </div>
 
         {/* Food Items Ordered (name x qty) */}
         <div className="py-3">
-          <span className="text-[11px] font-bold text-stone-400 uppercase tracking-wider block mb-2">
+          <span className="text-xs sm:text-sm font-bold text-stone-700 uppercase tracking-wider block mb-2">
             Dishes Ordered
           </span>
           <div className="space-y-1.5 max-h-48 overflow-y-auto">
             {items.map((it, idx) => (
               <div
                 key={idx}
-                className="flex items-center justify-between py-1.5 px-3 rounded-lg bg-stone-50 text-xs font-medium"
+                className="flex items-center justify-between py-1.5 px-3 rounded-lg bg-stone-50 text-sm sm:text-base font-extrabold"
               >
-                <span className="text-stone-800 font-semibold">{it.name}</span>
-                <span className="font-extrabold text-amber-700 bg-amber-100/70 px-2 py-0.5 rounded-md">
+                <span className="text-stone-950 font-extrabold">{it.name}</span>
+                <span className="font-black text-amber-900 bg-amber-100 px-2.5 py-0.5 rounded-md text-sm sm:text-base">
                   × {it.quantity}
                 </span>
               </div>
@@ -1519,9 +1519,9 @@ function DineInOrderCard({ order, onStatusChange, actionLoadingId, onMarkPaid, a
 
       {/* Footer: Total + Bill & Status Buttons */}
       <div className="pt-3 border-t border-stone-100 mt-2 space-y-2.5">
-        <div className="flex items-center justify-between text-xs">
-          <span className="font-medium text-stone-500">Total:</span>
-          <span className="text-sm font-extrabold text-stone-900">
+        <div className="flex items-center justify-between">
+          <span className="text-xs sm:text-sm font-bold text-stone-700">Total:</span>
+          <span className="text-base sm:text-lg font-black text-stone-950">
             ₹{Number(order.totalAmount || 0).toLocaleString('en-IN')}
           </span>
         </div>

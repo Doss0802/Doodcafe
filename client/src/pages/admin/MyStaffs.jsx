@@ -5,7 +5,7 @@ import {
   UserPlus,
   Trash2,
   Phone,
-  Mail,
+  UserCheck,
   Calendar,
   Hash,
   Lock,
@@ -21,7 +21,7 @@ const EMPTY_FORM = {
   staffNumber: '',
   phone: '',
   dob: '',
-  email: '',
+  username: '',
   password: '',
 };
 
@@ -75,8 +75,8 @@ export default function MyStaffs() {
       setFormError('Staff name is required.');
       return;
     }
-    if (!form.email.trim()) {
-      setFormError('Email address is required.');
+    if (!form.username.trim()) {
+      setFormError('Staff username is required.');
       return;
     }
     if (!form.password || form.password.length < 6) {
@@ -91,7 +91,7 @@ export default function MyStaffs() {
         staffNumber: form.staffNumber.trim() || null,
         phone: form.phone.trim() || null,
         dob: form.dob || null,
-        email: form.email.trim().toLowerCase(),
+        username: form.username.trim().toLowerCase(),
         password: form.password,
       };
       const res = await axiosInstance.post('/admin/staff', payload);
@@ -132,7 +132,7 @@ export default function MyStaffs() {
   return (
     <main className="min-h-screen bg-[#FDF8F2] py-6 sm:py-8">
       <div className="container max-w-6xl mx-auto px-4 space-y-6">
-        <AdminNavTabs />
+        <AdminNavTabs active="staffs" />
 
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -237,14 +237,15 @@ export default function MyStaffs() {
 
             <div>
               <label className="block text-[11px] font-bold uppercase tracking-wider text-[#6E5849] mb-1.5">
-                <Mail size={11} className="inline mr-1" />
-                Email <span className="text-rose-500">*</span>
+                <UserCheck size={11} className="inline mr-1" />
+                Staff Username <span className="text-rose-500">*</span>
               </label>
               <input
-                type="email"
-                placeholder="e.g. staff1@doodcafe.com"
-                value={form.email}
-                onChange={setField('email')}
+                type="text"
+                placeholder="e.g. arun_staff"
+                maxLength={50}
+                value={form.username}
+                onChange={setField('username')}
                 required
                 className="w-full px-3.5 py-2.5 rounded-xl border border-[#E8DDD0] bg-[#FAF6F0] text-sm text-[#2C1E16] focus:outline-none focus:ring-2 focus:ring-amber-400/50"
               />
@@ -310,7 +311,7 @@ export default function MyStaffs() {
                       <th className="py-3 px-4 font-bold">Staff No.</th>
                       <th className="py-3 px-4 font-bold">Contact</th>
                       <th className="py-3 px-4 font-bold">DOB</th>
-                      <th className="py-3 px-4 font-bold">Email</th>
+                      <th className="py-3 px-4 font-bold">Username</th>
                       <th className="py-3 pl-4 font-bold text-right">Action</th>
                     </tr>
                   </thead>
@@ -323,7 +324,7 @@ export default function MyStaffs() {
                         </td>
                         <td className="py-3.5 px-4 text-[#2C1E16]">{s.phone || '—'}</td>
                         <td className="py-3.5 px-4 text-[#6E5849] text-xs">{formatDob(s.dob)}</td>
-                        <td className="py-3.5 px-4 text-[#2C1E16]">{s.email}</td>
+                        <td className="py-3.5 px-4 font-semibold text-[#2C1E16]">{s.username || s.email || '—'}</td>
                         <td className="py-3.5 pl-4 text-right">
                           <button
                             type="button"
@@ -366,7 +367,7 @@ export default function MyStaffs() {
                       </button>
                     </div>
                     <div className="text-xs text-[#6E5849] space-y-1 pt-1">
-                      <div><strong>Email:</strong> {s.email}</div>
+                      <div><strong>Username:</strong> {s.username || s.email || '—'}</div>
                       <div><strong>Contact:</strong> {s.phone || '—'}</div>
                       <div><strong>DOB:</strong> {formatDob(s.dob)}</div>
                     </div>
