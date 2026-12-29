@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BILL_CONFIG, getReceiptPaperWidth } from '../config/billConfig';
+import { BILL_CONFIG } from '../config/billConfig';
 import { resolvePaperWidth, waitForBillImages } from './billUtils';
 import Bill from '../components/Bill';
 import KotTicket from '../components/KotTicket';
@@ -68,10 +68,9 @@ async function mountAndPrintElement(element, paperWidth = '80mm') {
  * billConfig.paperWidth (A4 fallback), wait until the logo image finishes loading/decoding,
  * then invoke window.print().
  */
-export async function printBillOrder(order, config = {}) {
+export async function printBillOrder(order, config = BILL_CONFIG) {
   if (!order) return;
-  const activePaperWidth = config.paperWidth || getReceiptPaperWidth();
-  const mergedConfig = { ...BILL_CONFIG, ...config, paperWidth: activePaperWidth };
+  const mergedConfig = { ...BILL_CONFIG, ...config };
   await mountAndPrintElement(
     createElement(Bill, { order, config: mergedConfig }),
     mergedConfig.paperWidth
@@ -79,18 +78,14 @@ export async function printBillOrder(order, config = {}) {
 }
 
 /**
- * Mount a Thermal Kitchen Order Ticket (KOT) slip and open the OS print dialog
+ * Mount an 80mm Kitchen Order Ticket (KOT) slip and open the OS print dialog
  * so staff can send it to the dedicated Kitchen Bluetooth printer.
  */
-export async function printKotOrder(
-  order,
-  { staffName = 'Staff', isReprint = false, paperWidth } = {}
-) {
+export async function printKotOrder(order, { staffName = 'Staff', isReprint = false } = {}) {
   if (!order) return;
-  const activePaperWidth = paperWidth || getReceiptPaperWidth();
   await mountAndPrintElement(
-    createElement(KotTicket, { order, staffName, isReprint, paperWidth: activePaperWidth }),
-    activePaperWidth
+    createElement(KotTicket, { order, staffName, isReprint }),
+    '80mm'
   );
 }
 

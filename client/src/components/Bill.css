@@ -336,15 +336,15 @@
   }
 
   .bill-receipt[data-paper='80mm'] {
-    width: 100% !important;
+    width: 80mm !important;
     max-width: 80mm !important;
-    padding: 2mm 2.5mm !important;
+    padding: 3mm 4mm !important;
   }
 
   .bill-receipt[data-paper='58mm'] {
-    width: 100% !important;
+    width: 58mm !important;
     max-width: 58mm !important;
-    padding: 2mm 2.5mm !important;
+    padding: 2.5mm 3mm !important;
     font-size: 9px !important;
   }
 
