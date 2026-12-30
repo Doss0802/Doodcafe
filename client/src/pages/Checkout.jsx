@@ -990,12 +990,8 @@ export default function Checkout() {
                 {[
                   { value: 'cod', label: '💵 Cash on Delivery / Counter (COD)' },
                   ...(ENABLE_ONLINE_PAYMENT ? [{ value: 'paid', label: '📱 UPI / Online (Paid)' }] : []),
-                  ...(canUseAllOrderTypes
-                    ? [
-                        { value: 'card', label: '💳 Card' },
-                        { value: 'split', label: '✂️ Split Payment' },
-                      ]
-                    : []),
+                  { value: 'card', label: '💳 Card' },
+                  { value: 'split', label: '✂️ Split Payment' },
                 ].map(({ value, label }) => (
                   <button
                     key={value}
@@ -1015,7 +1011,7 @@ export default function Checkout() {
                 ))}
               </div>
 
-              {canUseAllOrderTypes && paymentOption === 'split' && (
+              {paymentOption === 'split' && (
                 <div className="mt-3 p-3.5 rounded-xl bg-[#faf3e6] border border-[#e6d5b8] space-y-3">
                   <div className="flex flex-wrap gap-1.5">
                     {[

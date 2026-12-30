@@ -59,7 +59,7 @@ const placeOrder = async (req, res, next) => {
     const rawTable = tableNumber || tableNo;
     const resolvedTableNumber = resolvedOrderType === 'dine-in' && rawTable ? String(rawTable).trim() : null;
     const initialStatus = 'pending';
-    const allowedModes = isStaffOrAdmin ? ['cash', 'upi', 'card', 'split'] : ['cash', 'upi'];
+    const allowedModes = ['cash', 'upi', 'card', 'split'];
     const resolvedPaymentMode = (paymentMode && allowedModes.includes(paymentMode)) ? paymentMode : 'cash';
 
     const resolvedCustomerName = customerName ? customerName.trim() : (req.user?.name || 'Customer');
