@@ -163,6 +163,7 @@ export function usePushSubscription(options = {}) {
     'PushManager' in window &&
     'Notification' in window;
 
+  const [checking, setChecking] = useState(isSupported);
   const isIosNonStandalone = isIOS() && !isStandalone();
 
   // Check current subscription status and server VAPID key availability on mount
@@ -196,7 +197,10 @@ export function usePushSubscription(options = {}) {
           }
         }
       })
-      .catch(() => { });
+      .catch(() => { })
+      .finally(() => {
+        if (mounted) setChecking(false);
+      });
 
     return () => {
       mounted = false;
@@ -316,6 +320,7 @@ export function usePushSubscription(options = {}) {
     isSubscribed,
     status,
     loading,
+    checking,
     subscribe,
     unsubscribe,
   };

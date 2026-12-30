@@ -90,14 +90,16 @@ export function useAdminSoundAlerts(role = 'staff', externalPush = null) {
     !isIosNonStandalone &&
     (!isPushSubscribed || pushPermission !== 'granted');
 
-  const effectiveAudioActive = !soundBlocked && (soundUnlocked || alertsOptedIn);
-  const audioNeedsUnlock = !effectiveAudioActive;
+  const effectiveAudioActive = soundUnlocked || (alertsOptedIn && !soundBlocked);
+  const audioNeedsUnlock = !alertsOptedIn && !effectiveAudioActive;
   const bothActive =
-    effectiveAudioActive &&
+    (alertsOptedIn || effectiveAudioActive) &&
     !isIosNonStandalone &&
-    (!isPushSupported || (pushPermission === 'granted' && (isPushSubscribed || !isPushAvailable)));
+    (!isPushSupported || pushPermission === 'granted');
   const needsBanner =
-    audioNeedsUnlock || pushNotGranted || pushNeedsSubscribe || isIosNonStandalone;
+    !alertsOptedIn &&
+    !push.checking &&
+    (audioNeedsUnlock || pushNotGranted || pushNeedsSubscribe || isIosNonStandalone);
 
   const enableSoundAndPushAlerts = useCallback(async () => {
     setTestingSound(true);
