@@ -10,6 +10,51 @@ const { notifyStaffNewOrder } = require('../services/push');
 const { computeTotals } = require('../utils/gst');
 const { resolveValidOffer } = require('../utils/offerHelper');
 
+const DISABLED_CUSTOMER_ORDER_TYPES = ['takeaway', 'delivery'];
+
+const markOrderPaidAtomically = async (order, { transactionId, bankTxnId, gatewayName, rawGatewayResponse }, io) => {
+  const [updated] = await Order.update(
+    {
+      paymentStatus: 'paid',
+      transactionId: transactionId || null,
+      bankTxnId: bankTxnId || null,
+      gatewayName: gatewayName || 'PAYTM',
+      rawGatewayResponse,
+    },
+    {
+      where: {
+        id: order.id,
+        paymentStatus: 'pending',
+      },
+    }
+  );
+
+  if (updated === 1) {
+    order.paymentStatus = 'paid';
+    order.transactionId = transactionId || null;
+    order.bankTxnId = bankTxnId || null;
+    order.gatewayName = gatewayName || 'PAYTM';
+    order.rawGatewayResponse = rawGatewayResponse;
+
+    if (io) {
+      io.emit('order-payment-updated', {
+        orderId: order.id,
+        paymentStatus: 'paid',
+        orderNumber: order.orderNumber,
+        billNumber: order.billNumber,
+      });
+    }
+    try {
+      emitNewOrder(order.toJSON());
+      notifyStaffNewOrder(order.toJSON());
+    } catch (_) {}
+  } else {
+    await order.reload();
+  }
+
+  return updated === 1;
+};
+
 const getPaytmConfig = () => {
   const isProduction = process.env.PAYTM_ENV === 'production';
   return {
@@ -107,10 +152,24 @@ const initiatePayment = async (req, res, next) => {
             },
           });
         }
+
+        if (existing.paymentStatus === 'pending') {
+          existing.paymentStatus = 'failed';
+        }
+        existing.idempotencyKey = `${idempotencyKey.trim()}_stale_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+        await existing.save();
       }
     }
 
     const resolvedOrderType = ['takeaway', 'delivery', 'dine-in'].includes(orderType) ? orderType : 'takeaway';
+    const isStaffOrAdmin = ['staff', 'admin', 'manager'].includes(req.user?.role);
+    if (!isStaffOrAdmin && DISABLED_CUSTOMER_ORDER_TYPES.includes(resolvedOrderType)) {
+      const label = resolvedOrderType === 'delivery' ? 'Online Delivery' : 'Takeaway';
+      return ApiResponse.error(res, {
+        statusCode: 400,
+        message: `${label} is coming soon. Please choose Dine-in.`,
+      });
+    }
     const rawTable = tableNumber || tableNo;
     const resolvedTableNumber = resolvedOrderType === 'dine-in' && rawTable ? String(rawTable).trim() : null;
     const resolvedCustomerName = customerName ? customerName.trim() : (req.user?.name || 'Customer');
@@ -269,6 +328,12 @@ const initiatePayment = async (req, res, next) => {
     const resultStatus = paytmData?.body?.resultInfo?.resultStatus;
 
     if (resultStatus !== 'S') {
+      await order.update({
+        paymentStatus: 'failed',
+        gatewayName: 'PAYTM',
+        rawGatewayResponse: paytmData?.body || paytmData || null,
+      }).catch(() => {});
+
       const errMsg = paytmData?.body?.resultInfo?.resultMsg || 'Failed to initiate Paytm payment';
       return ApiResponse.error(res, {
         statusCode: 502,
@@ -410,25 +475,16 @@ const handlePaymentCallback = async (req, res, next) => {
     const isVerifiedPaid = isStatusSuccess && isAmountMatched && isMidMatched;
 
     if (isVerifiedPaid) {
-      order.paymentStatus = 'paid';
-      order.transactionId = responseBody.txnId || rawBody.TXNID || null;
-      order.bankTxnId = responseBody.bankTxnId || rawBody.BANKTXNID || null;
-      order.gatewayName = responseBody.gatewayName || responseBody.paymentMode || 'PAYTM';
-      order.rawGatewayResponse = responseBody;
-      await order.save();
-
-      if (req.io) {
-        req.io.emit('order-payment-updated', {
-          orderId: order.id,
-          paymentStatus: 'paid',
-          orderNumber: order.orderNumber,
-          billNumber: order.billNumber,
-        });
-      }
-      try {
-        emitNewOrder(order.toJSON());
-        notifyStaffNewOrder(order.toJSON());
-      } catch (_) {}
+      await markOrderPaidAtomically(
+        order,
+        {
+          transactionId: responseBody.txnId || rawBody.TXNID || null,
+          bankTxnId: responseBody.bankTxnId || rawBody.BANKTXNID || null,
+          gatewayName: responseBody.gatewayName || responseBody.paymentMode || 'PAYTM',
+          rawGatewayResponse: responseBody,
+        },
+        req.io
+      );
     } else if (resultStatus === 'PENDING') {
       // Item 5: Paytm status "PENDING" leaves the order pending (never mark failed or paid)
       order.transactionId = responseBody.txnId || rawBody.TXNID || order.transactionId;
@@ -520,25 +576,16 @@ const getPaymentStatus = async (req, res, next) => {
           const isVerifiedPaid = isStatusSuccess && isAmountMatched && isMidMatched;
 
           if (isVerifiedPaid) {
-            order.paymentStatus = 'paid';
-            order.transactionId = responseBody.txnId || null;
-            order.bankTxnId = responseBody.bankTxnId || null;
-            order.gatewayName = responseBody.gatewayName || responseBody.paymentMode || 'PAYTM';
-            order.rawGatewayResponse = responseBody;
-            await order.save();
-
-            if (req.io) {
-              req.io.emit('order-payment-updated', {
-                orderId: order.id,
-                paymentStatus: 'paid',
-                orderNumber: order.orderNumber,
-                billNumber: order.billNumber,
-              });
-            }
-            try {
-              emitNewOrder(order.toJSON());
-              notifyStaffNewOrder(order.toJSON());
-            } catch (_) {}
+            await markOrderPaidAtomically(
+              order,
+              {
+                transactionId: responseBody.txnId || null,
+                bankTxnId: responseBody.bankTxnId || null,
+                gatewayName: responseBody.gatewayName || responseBody.paymentMode || 'PAYTM',
+                rawGatewayResponse: responseBody,
+              },
+              req.io
+            );
           } else if (verifiedStatus === 'PENDING') {
             // Item 5: Paytm status "PENDING" leaves the order pending (never mark failed or paid)
           } else if (verifiedStatus === 'TXN_FAILURE' || (isStatusSuccess && (!isAmountMatched || !isMidMatched))) {
