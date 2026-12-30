@@ -85,9 +85,13 @@ export default function Checkout() {
   const [coordinates, setCoordinates] = useState({ lat: 11.0168, lng: 76.9558 }); // Default: Coimbatore central coordinates
   const [hasLiveCoords, setHasLiveCoords] = useState(false);
 
+  const isStaffPOS = user?.role === 'staff';
+  const canUseAllOrderTypes = ['staff', 'admin', 'manager'].includes(user?.role);
+
   // ── SessionStorage persistence for chosen order type ──
   const SESSION_KEY = 'doodcafe_order_type';
   const getInitialType = () => {
+    if (!canUseAllOrderTypes) return 'dine-in';
     if (isTableLocked || urlType === 'dinein' || urlType === 'dine-in') return 'dine-in';
     if (urlType === 'takeaway') return 'takeaway';
     if (urlType === 'delivery') return 'delivery';
@@ -95,7 +99,9 @@ export default function Checkout() {
     return null;
   };
   const [selectedOrderType, setSelectedOrderType] = useState(getInitialType);
-  const [typeLocked, setTypeLocked] = useState(() => getInitialType() !== null);
+  const [typeLocked, setTypeLocked] = useState(
+    () => isTableLocked || (canUseAllOrderTypes && getInitialType() !== null)
+  );
 
   // Persist to sessionStorage on first render (URL-sourced type)
   useEffect(() => {
@@ -110,8 +116,6 @@ export default function Checkout() {
   }, [items]);
   const [tableNumber, setTableNumber] = useState(() => (isTableLocked ? String(urlTableNum) : ''));
   const [isOutOfDeliveryBoundary, setIsOutOfDeliveryBoundary] = useState(false);
-
-  const isStaffPOS = user?.role === 'staff';
 
   // Customer Contact Fields (Required for customers, optional for Staff POS walk-ins)
   const [customerName, setCustomerName] = useState(() => (isStaffPOS ? '' : user?.name || ''));
@@ -681,24 +685,40 @@ export default function Checkout() {
                     { value: 'takeaway', label: '📦 Takeaway' },
                     { value: 'dine-in', label: '🍽️ Dine-in' },
                     { value: 'delivery', label: '🛵 Live Delivery' },
-                  ].map(({ value, label }) => (
-                    <button
-                      key={value}
-                      type="button"
-                      className={`order-type-btn ${selectedOrderType === value ? 'order-type-active' : ''}`}
-                      onClick={() => {
-                        setSelectedOrderType(value);
-                        setTypeLocked(true);
-                        try { sessionStorage.setItem(SESSION_KEY, value); } catch (_) {}
-                        setOrderType(value);
-                        if (activeOffer && activeOffer.offerType !== value) {
-                          clearActiveOffer();
-                        }
-                      }}
-                    >
-                      {label}
-                    </button>
-                  ))}
+                  ].map(({ value, label }) => {
+                    const isDisabledForCustomer = !canUseAllOrderTypes && value !== 'dine-in';
+                    return (
+                      <button
+                        key={value}
+                        type="button"
+                        disabled={isDisabledForCustomer}
+                        className={`order-type-btn ${selectedOrderType === value ? 'order-type-active' : ''} ${
+                          isDisabledForCustomer ? 'opacity-50 cursor-not-allowed' : ''
+                        }`}
+                        onClick={() => {
+                          if (isDisabledForCustomer) return;
+                          setSelectedOrderType(value);
+                          if (canUseAllOrderTypes) {
+                            setTypeLocked(true);
+                          }
+                          try { sessionStorage.setItem(SESSION_KEY, value); } catch (_) {}
+                          setOrderType(value);
+                          if (activeOffer && activeOffer.offerType !== value) {
+                            clearActiveOffer();
+                          }
+                        }}
+                      >
+                        <span className="inline-flex items-center justify-center gap-1.5 flex-wrap">
+                          <span>{label}</span>
+                          {isDisabledForCustomer && (
+                            <span className="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-extrabold leading-none">
+                              Coming Soon
+                            </span>
+                          )}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </div>

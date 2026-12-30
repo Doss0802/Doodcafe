@@ -48,6 +48,14 @@ const placeOrder = async (req, res, next) => {
     }
 
     const resolvedOrderType = ['takeaway', 'delivery', 'dine-in'].includes(orderType) ? orderType : 'takeaway';
+    const DISABLED_CUSTOMER_ORDER_TYPES = ['takeaway', 'delivery'];
+    const isStaffOrAdmin = ['admin', 'manager', 'staff'].includes(req.user?.role);
+    if (!isStaffOrAdmin && DISABLED_CUSTOMER_ORDER_TYPES.includes(resolvedOrderType)) {
+      return ApiResponse.error(res, {
+        statusCode: 400,
+        message: `${resolvedOrderType === 'delivery' ? 'Online Delivery' : 'Takeaway'} is coming soon. Please choose Dine-in.`,
+      });
+    }
     const rawTable = tableNumber || tableNo;
     const resolvedTableNumber = resolvedOrderType === 'dine-in' && rawTable ? String(rawTable).trim() : null;
     const initialStatus = 'pending';
