@@ -191,7 +191,6 @@ async function rasterizeLogoToEscPos(logoUrl, targetWidthPx = 320) {
   try {
     const img = await new Promise((resolve, reject) => {
       const el = new Image();
-      el.crossOrigin = 'anonymous';
       el.onload = () => resolve(el);
       el.onerror = reject;
       el.src = logoUrl;
@@ -221,9 +220,8 @@ async function rasterizeLogoToEscPos(logoUrl, targetWidthPx = 320) {
         for (let bit = 0; bit < 8; bit++) {
           const x = xByte * 8 + bit;
           const idx = (y * width + x) * 4;
-          const alpha = data[idx + 3];
           const lum = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
-          if (alpha > 128 && lum < 165) {
+          if (lum < 210) {
             byteVal |= 1 << (7 - bit);
           }
         }
@@ -255,7 +253,7 @@ export async function printEscPosReceipt(slot, order, settings = getPrinterSetti
 
   if (settings.showHeader !== false) {
     parts.push(new Uint8Array([ESC, 0x61, 0x01])); // center align
-    const logoWidth = settings.paperWidth === '58mm' ? 220 : 320;
+    const logoWidth = settings.paperWidth === '58mm' ? 160 : 240;
     const logoBytes = await rasterizeLogoToEscPos(billLogo, logoWidth);
     if (logoBytes) {
       parts.push(logoBytes);

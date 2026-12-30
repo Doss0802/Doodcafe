@@ -317,7 +317,7 @@
 
   /* Images: grayscale for thermal B&W print */
   .bill-receipt img {
-    filter: grayscale(1) contrast(1.4) !important;
+    filter: grayscale(1) brightness(0.65) contrast(2.2) !important;
   }
 
   /* PAID stamp: black outline only */
