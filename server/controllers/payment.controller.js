@@ -56,14 +56,14 @@ const markOrderPaidAtomically = async (order, { transactionId, bankTxnId, gatewa
 };
 
 const getPaytmConfig = () => {
-  const isProduction = process.env.PAYTM_ENV === 'production';
+  const isProduction = String(process.env.PAYTM_ENV || '').trim() === 'production';
   return {
     isProduction,
-    mid: process.env.PAYTM_MID,
-    merchantKey: process.env.PAYTM_MERCHANT_KEY,
-    website: process.env.PAYTM_WEBSITE || (isProduction ? 'DEFAULT' : 'WEBSTAGING'),
+    mid: String(process.env.PAYTM_MID || '').trim(),
+    merchantKey: String(process.env.PAYTM_MERCHANT_KEY || '').trim(),
+    website: String(process.env.PAYTM_WEBSITE || '').trim() || (isProduction ? 'DEFAULT' : 'WEBSTAGING'),
     paytmHost: isProduction ? 'https://securegw.paytm.in' : 'https://securegw-stage.paytm.in',
-    callbackUrl: process.env.PAYTM_CALLBACK_URL || 'https://doodcafe.onrender.com/api/payment/callback',
+    callbackUrl: String(process.env.PAYTM_CALLBACK_URL || '').trim() || 'https://doodcafe.onrender.com/api/payment/callback',
   };
 };
 
@@ -156,7 +156,7 @@ const initiatePayment = async (req, res, next) => {
         if (existing.paymentStatus === 'pending') {
           existing.paymentStatus = 'failed';
         }
-        existing.idempotencyKey = `${idempotencyKey.trim()}_stale_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+        existing.idempotencyKey = `stale_${crypto.randomBytes(8).toString('hex')}`;
         await existing.save();
       }
     }
@@ -304,7 +304,6 @@ const initiatePayment = async (req, res, next) => {
         requestType: 'Payment',
         mid,
         websiteName: website,
-        channelId: 'WEB',
         orderId: paytmOrderId,
         callbackUrl: resolvedCallbackUrl,
         txnAmount: {
@@ -337,6 +336,8 @@ const initiatePayment = async (req, res, next) => {
       console.error('[Paytm initiateTransaction failed]', {
         paytmOrderId,
         paytmHost,
+        isProduction,
+        midPrefix: mid ? `${mid.slice(0, 6)}... (len=${mid.length})` : 'missing',
         website,
         resultCode,
         resultMsg: paytmData?.body?.resultInfo?.resultMsg,
