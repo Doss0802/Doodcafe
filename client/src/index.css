@@ -2136,6 +2136,15 @@
   box-shadow: 6px 6px 14px rgba(0, 0, 0, 0.12), inset -3px -3px 6px rgba(0, 0, 0, 0.08), inset 3px 3px 6px rgba(255, 255, 255, 0.95);
 }
 
+.order-type-btn:disabled {
+  opacity: 0.45 !important;
+  filter: grayscale(0.45);
+  cursor: not-allowed !important;
+  transform: none !important;
+  box-shadow: none !important;
+  white-space: normal;
+}
+
 .order-type-active {
   background: linear-gradient(135deg, #F5CA48 0%, #D4A017 50%, #B8870D 100%) !important;
   color: #1a160d !important;
