@@ -294,14 +294,19 @@ const initiatePayment = async (req, res, next) => {
 
     const paytmOrderId = order.paytmOrderId;
 
+    const resolvedCallbackUrl = isProduction
+      ? callbackUrl
+      : `https://securegw-stage.paytm.in/theia/paytmCallback?ORDER_ID=${encodeURIComponent(paytmOrderId)}`;
+
     // Call Paytm Initiate Transaction API
     const paytmParams = {
       body: {
         requestType: 'Payment',
         mid,
         websiteName: website,
+        channelId: 'WEB',
         orderId: paytmOrderId,
-        callbackUrl,
+        callbackUrl: resolvedCallbackUrl,
         txnAmount: {
           value: Number(order.totalAmount).toFixed(2),
           currency: 'INR',
