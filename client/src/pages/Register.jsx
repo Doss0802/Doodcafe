@@ -5,7 +5,7 @@ import useAuthStore from '../store/authStore';
 import toast from 'react-hot-toast';
 
 export default function Register() {
-  const [form, setForm] = useState({ name: '', email: '', password: '', phone: '' });
+  const [form, setForm] = useState({ name: '', username: '', email: '', password: '', phone: '' });
   const [errors, setErrors] = useState({});
   const [showPass, setShowPass] = useState(false);
   const { register, isLoading, isAuthenticated } = useAuthStore();
@@ -26,13 +26,21 @@ export default function Register() {
       } else if (!/^[a-zA-Z\s.'-]+$/.test(value)) {
         err = 'Name can only contain letters, spaces, hyphens, and apostrophes';
       }
-    } else if (name === 'email') {
+    } else if (name === 'username') {
       if (!value.trim()) {
-        err = 'Email is required';
-      } else if (value.trim().length > 100) {
-        err = 'Email cannot exceed 100 characters';
-      } else if (!/^[a-zA-Z0-9]+([._%+-][a-zA-Z0-9]+)*@[a-zA-Z0-9]+([.-][a-zA-Z0-9]+)*\.[a-zA-Z]{2,}$/.test(value.trim())) {
-        err = 'Please enter a valid email address (e.g. you@example.com)';
+        err = 'Username is required';
+      } else if (value.trim().length < 3 || value.trim().length > 50) {
+        err = 'Username must be between 3 and 50 characters';
+      } else if (!/^[a-zA-Z0-9._-]+$/.test(value.trim())) {
+        err = 'Username can only contain letters, numbers, dots, underscores, and hyphens';
+      }
+    } else if (name === 'email') {
+      if (value.trim()) {
+        if (value.trim().length > 100) {
+          err = 'Email cannot exceed 100 characters';
+        } else if (!/^[a-zA-Z0-9]+([._%+-][a-zA-Z0-9]+)*@[a-zA-Z0-9]+([.-][a-zA-Z0-9]+)*\.[a-zA-Z]{2,}$/.test(value.trim())) {
+          err = 'Please enter a valid email address (e.g. you@example.com)';
+        }
       }
     } else if (name === 'phone') {
       if (value.trim()) {
@@ -67,12 +75,14 @@ export default function Register() {
     e.preventDefault();
 
     const nameErr = validateField('name', form.name);
+    const usernameErr = validateField('username', form.username);
     const emailErr = validateField('email', form.email);
     const phoneErr = validateField('phone', form.phone);
     const passwordErr = validateField('password', form.password);
 
     const newErrors = {
       ...(nameErr && { name: nameErr }),
+      ...(usernameErr && { username: usernameErr }),
       ...(emailErr && { email: emailErr }),
       ...(phoneErr && { phone: phoneErr }),
       ...(passwordErr && { password: passwordErr }),
@@ -85,7 +95,13 @@ export default function Register() {
     }
 
     try {
-      await register(form.name.trim(), form.email.trim(), form.password, form.phone.trim() || undefined);
+      await register({
+        name: form.name.trim(),
+        username: form.username.trim(),
+        email: form.email.trim() || undefined,
+        password: form.password,
+        phone: form.phone.trim() || undefined,
+      });
       toast.success('Account created! Welcome to Dood Cafe ☕');
       navigate('/');
     } catch (err) {
@@ -130,8 +146,34 @@ export default function Register() {
           </div>
 
           <div className="form-group">
+            <label htmlFor="reg-username" className="form-label">
+              <User size={14} /> Username <span style={{ color: 'var(--color-primary, #e67e22)' }}>*</span>
+            </label>
+            <input
+              id="reg-username"
+              name="username"
+              type="text"
+              className={`form-input ${errors.username ? 'form-input-error' : ''}`}
+              placeholder="johndoe"
+              value={form.username}
+              onChange={handleChange}
+              required
+              minLength={3}
+              maxLength={50}
+              pattern="^[a-zA-Z0-9._-]+$"
+              title="Letters, numbers, dots, underscores, and hyphens only (3-50 chars)"
+              autoComplete="username"
+            />
+            {errors.username && (
+              <span className="form-field-error" style={{ color: '#ef4444', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px' }}>
+                <AlertCircle size={13} /> {errors.username}
+              </span>
+            )}
+          </div>
+
+          <div className="form-group">
             <label htmlFor="reg-email" className="form-label">
-              <Mail size={14} /> Email Address <span style={{ color: 'var(--color-primary, #e67e22)' }}>*</span>
+              <Mail size={14} /> Email Address <span style={{ opacity: 0.6, fontSize: '0.8rem' }}>(optional)</span>
             </label>
             <input
               id="reg-email"
@@ -141,7 +183,6 @@ export default function Register() {
               placeholder="you@example.com"
               value={form.email}
               onChange={handleChange}
-              required
               maxLength={100}
               pattern="^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$"
               title="Please enter a valid email address"

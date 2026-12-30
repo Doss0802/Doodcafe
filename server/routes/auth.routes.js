@@ -13,9 +13,14 @@ const registerValidation = [
     .notEmpty().withMessage('Name is required')
     .isLength({ min: 2, max: 50 }).withMessage('Name must be between 2 and 50 characters')
     .matches(/^[a-zA-Z\s.'-]+$/).withMessage('Name can only contain letters, spaces, hyphens, and apostrophes'),
-  body('email')
+  body('username')
     .trim()
-    .notEmpty().withMessage('Email is required')
+    .notEmpty().withMessage('Username is required')
+    .isLength({ min: 3, max: 50 }).withMessage('Username must be between 3 and 50 characters')
+    .matches(/^[a-zA-Z0-9._-]+$/).withMessage('Username can only contain letters, numbers, dots, underscores, and hyphens'),
+  body('email')
+    .optional({ checkFalsy: true })
+    .trim()
     .isLength({ max: 100 }).withMessage('Email cannot exceed 100 characters')
     .isEmail().withMessage('Valid email address is required')
     .matches(/^[a-zA-Z0-9]+([._%+-][a-zA-Z0-9]+)*@[a-zA-Z0-9]+([.-][a-zA-Z0-9]+)*\.[a-zA-Z]{2,}$/).withMessage('Email format is invalid')

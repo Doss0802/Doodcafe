@@ -27,14 +27,28 @@ const register = async (req, res, next) => {
       });
     }
 
-    const { name, email, password, phone } = req.body;
+    const { name, username, email, password, phone } = req.body;
+    const cleanUsername = username ? String(username).trim().toLowerCase() : null;
+    const cleanEmail = email ? String(email).trim().toLowerCase() : null;
 
-    const existingUser = await User.findOne({ where: { email } });
-    if (existingUser) {
-      return ApiResponse.error(res, {
-        statusCode: 409,
-        message: 'Email address is already registered',
-      });
+    if (cleanUsername) {
+      const existingUsername = await User.findOne({ where: { username: cleanUsername } });
+      if (existingUsername) {
+        return ApiResponse.error(res, {
+          statusCode: 409,
+          message: 'Username is already taken',
+        });
+      }
+    }
+
+    if (cleanEmail) {
+      const existingUser = await User.findOne({ where: { email: cleanEmail } });
+      if (existingUser) {
+        return ApiResponse.error(res, {
+          statusCode: 409,
+          message: 'Email address is already registered',
+        });
+      }
     }
 
     // Convert old MongoDB hash triggers to use strict bcrypt.hash(password, 10)
@@ -43,11 +57,17 @@ const register = async (req, res, next) => {
     // Initialization workflow: Only auto-grant 'admin' if zero admins exist AND email matches ADMIN_EMAIL
     const adminCount = await User.count({ where: { role: 'admin' } });
     const configuredAdminEmail = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
-    const isDesignatedAdmin = Boolean(configuredAdminEmail && email.trim().toLowerCase() === configuredAdminEmail);
+    const isDesignatedAdmin = Boolean(configuredAdminEmail && cleanEmail && cleanEmail === configuredAdminEmail);
     const assignedRole = adminCount === 0 && isDesignatedAdmin ? 'admin' : 'customer';
 
     // Create user cleanly via Sequelize
-    const newUser = await User.create({ name, email, password: hashedPassword, role: 'customer' });
+    const newUser = await User.create({
+      name,
+      username: cleanUsername,
+      email: cleanEmail,
+      password: hashedPassword,
+      role: 'customer',
+    });
     if (phone) {
       newUser.phone = phone;
     }
@@ -76,6 +96,7 @@ const register = async (req, res, next) => {
         user: {
           id: newUser.id,
           name: newUser.name,
+          username: newUser.username || null,
           email: newUser.email,
           phone: newUser.phone || null,
           role: newUser.role,

@@ -34,10 +34,20 @@ const useAuthStore = create(
         }
       },
 
-      register: async (name, email, password, phone) => {
+      register: async (nameOrPayload, email, password, phone) => {
         set({ isLoading: true });
         try {
-          const { data } = await axiosInstance.post('/auth/register', { name, email, password, phone });
+          const reqPayload =
+            nameOrPayload && typeof nameOrPayload === 'object'
+              ? {
+                  name: nameOrPayload.name,
+                  username: nameOrPayload.username,
+                  email: nameOrPayload.email || undefined,
+                  password: nameOrPayload.password,
+                  phone: nameOrPayload.phone,
+                }
+              : { name: nameOrPayload, email: email || undefined, password, phone };
+          const { data } = await axiosInstance.post('/auth/register', reqPayload);
           // ApiResponse wraps payload under data.data
           const payload = data.data ?? data;
           const token = payload.accessToken;

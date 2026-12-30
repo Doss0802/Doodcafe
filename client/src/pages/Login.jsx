@@ -87,13 +87,13 @@ export default function Login() {
         <form onSubmit={handleSubmit} className="auth-form" id="login-form" noValidate>
           <div className="form-group">
             <label htmlFor="login-email" className="form-label">
-              <Mail size={14} /> Email
+              <Mail size={14} /> Username or Email
             </label>
             <input
               id="login-email"
               type="text"
               className={`form-input ${errors.email ? 'form-input-error' : ''}`}
-              placeholder="you@example.com"
+              placeholder="username or you@example.com"
               value={email}
               onChange={(e) => {
                 setEmail(e.target.value);
