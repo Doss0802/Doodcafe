@@ -120,7 +120,7 @@ export default function Checkout() {
   // Customer Contact Fields (Required for customers, optional for Staff POS walk-ins)
   const [customerName, setCustomerName] = useState(() => (isStaffPOS ? '' : user?.name || ''));
   const [customerPhone, setCustomerPhone] = useState(() => (isStaffPOS ? '' : user?.phone || ''));
-  const [paymentOption, setPaymentOption] = useState('cod'); // 'cod' | 'paid' | 'pending'
+  const [paymentOption, setPaymentOption] = useState('cod'); // 'cod' | 'paid'
 
   useEffect(() => {
     if (isStaffPOS) return;
@@ -235,7 +235,7 @@ export default function Checkout() {
         if (data.paymentStatus === 'failed') {
           clearInterval(interval);
           toast.dismiss(toastId);
-          toast.error('❌ Online payment was not completed or failed. Cart preserved — retry or choose Pay at Counter.');
+          toast.error('❌ Online payment was not completed or failed. Cart preserved — retry or choose Cash on Delivery / Counter.');
           setPlacing(false);
           return;
         }
@@ -498,7 +498,7 @@ export default function Checkout() {
       // If Online Payment (Paytm) is selected, initiate online transaction and invoke JS Checkout
       if (paymentOption === 'paid') {
         if (!ENABLE_ONLINE_PAYMENT) {
-          toast.error('Online payment is currently disabled. Please choose Pay at Counter or COD.');
+          toast.error('Online payment is currently disabled. Please choose Cash on Delivery / Counter (COD).');
           setPlacing(false);
           return;
         }
@@ -953,7 +953,6 @@ export default function Checkout() {
                 {[
                   { value: 'cod', label: '💵 Cash on Delivery / Counter (COD)' },
                   ...(ENABLE_ONLINE_PAYMENT ? [{ value: 'paid', label: '📱 UPI / Online (Paid)' }] : []),
-                  { value: 'pending', label: '⏳ Pay at Counter (Pending)' },
                 ].map(({ value, label }) => (
                   <button
                     key={value}
@@ -994,9 +993,8 @@ export default function Checkout() {
               };
               const orderTypeLabel = orderTypeMap[selectedOrderType] || (selectedOrderType || '—');
               const paymentLabelMap = {
-                'cod': 'Cash on Delivery (COD)',
+                'cod': 'Cash on Delivery / Counter (COD)',
                 'paid': 'UPI / Online',
-                'pending': 'Pay at Counter',
               };
               const paymentLabel = paymentLabelMap[paymentOption] || paymentOption || '—';
               const customerDisplay = [customerName && customerName.trim(), customerPhone && customerPhone.trim()].filter(Boolean).join(' · ') || '—';

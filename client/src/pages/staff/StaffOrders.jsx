@@ -395,26 +395,103 @@ export default function StaffOrders() {
     }
   };
 
-  // ─── Mark as Paid Handler ───
+  // ─── Mark as Paid / Settle Payment Modal ───
   const [actionLoadingPaidId, setActionLoadingPaidId] = useState(null);
+  const [settleOrder, setSettleOrder] = useState(null);
+  const [settleMode, setSettleMode] = useState('cash');
+  const [settleSplitPreset, setSettleSplitPreset] = useState('cash_upi');
+  const [settleSplit, setSettleSplit] = useState({ cash: '', upi: '', card: '' });
 
-  const handleMarkPaid = async (orderId) => {
+  const openSettleModal = (orderOrId) => {
+    const targetId = typeof orderOrId === 'object' ? (orderOrId?.id || orderOrId?._id) : orderOrId;
+    const found =
+      typeof orderOrId === 'object'
+        ? orderOrId
+        : [...takeawayOrders, ...liveOrders, searchedOrder, confirmingHandoverOrder]
+            .filter(Boolean)
+            .find((o) => (o.id || o._id) === targetId);
+    if (!found) return;
+    setSettleOrder(found);
+    setSettleMode('cash');
+    setSettleSplitPreset('cash_upi');
+    setSettleSplit({ cash: '', upi: '', card: '' });
+  };
+
+  const handleMarkPaid = (orderOrId) => {
+    openSettleModal(orderOrId);
+  };
+
+  const handleSplitFieldChange = (field, rawVal) => {
+    const total = Number(Number(settleOrder?.totalAmount || 0).toFixed(2));
+    const pairMap = {
+      cash_upi: ['cash', 'upi'],
+      cash_card: ['cash', 'card'],
+      upi_card: ['upi', 'card'],
+    };
+    const activePair = pairMap[settleSplitPreset] || ['cash', 'upi'];
+    const num = rawVal === '' ? 0 : Math.max(0, Math.min(total, Number(rawVal) || 0));
+    const remaining = rawVal === '' ? '' : Math.max(0, Number((total - num).toFixed(2))).toString();
+    const otherField = activePair[0] === field ? activePair[1] : activePair[0];
+
+    setSettleSplit((prev) => ({
+      ...prev,
+      [field]: rawVal,
+      ...(activePair.includes(field) ? { [otherField]: remaining } : {}),
+    }));
+  };
+
+  const handleConfirmSettlePayment = async () => {
+    if (!settleOrder) return;
+    const orderId = settleOrder.id || settleOrder._id;
+    const total = Number(Number(settleOrder.totalAmount || 0).toFixed(2));
+
+    let payload = { paymentMode: settleMode };
+    if (settleMode === 'split') {
+      const cashAmt = Number(Number(settleSplit.cash || 0).toFixed(2));
+      const upiAmt = Number(Number(settleSplit.upi || 0).toFixed(2));
+      const cardAmt = Number(Number(settleSplit.card || 0).toFixed(2));
+      const nonZero = [cashAmt, upiAmt, cardAmt].filter((v) => v > 0).length;
+      const sum = Number((cashAmt + upiAmt + cardAmt).toFixed(2));
+      if (nonZero < 2) {
+        toast.error('Please enter amounts for at least 2 payment methods.');
+        return;
+      }
+      if (sum !== total) {
+        toast.error(`Split total (₹${sum.toFixed(2)}) must equal ₹${total.toFixed(2)}.`);
+        return;
+      }
+      payload = {
+        paymentMode: 'split',
+        paymentSplit: {
+          ...(cashAmt > 0 ? { cash: cashAmt } : {}),
+          ...(upiAmt > 0 ? { upi: upiAmt } : {}),
+          ...(cardAmt > 0 ? { card: cardAmt } : {}),
+        },
+      };
+    }
+
     setActionLoadingPaidId(orderId);
     try {
-      await axiosInstance.patch(`/staff/orders/${orderId}/pay`);
+      const res = await axiosInstance.patch(`/staff/orders/${orderId}/pay`, payload);
+      const updated = res?.data?.data || {};
       toast.success('✅ Order marked as Paid!');
+      setSettleOrder(null);
       fetchOrders(true);
       refetchLiveOrders(true);
       if (searchedOrder && (searchedOrder.id === orderId || searchedOrder._id === orderId)) {
         setSearchedOrder({
           ...searchedOrder,
           paymentStatus: 'paid',
+          paymentMode: updated.paymentMode || payload.paymentMode,
+          paymentSplit: updated.paymentSplit ?? payload.paymentSplit ?? null,
         });
       }
       if (confirmingHandoverOrder && (confirmingHandoverOrder.id === orderId || confirmingHandoverOrder._id === orderId)) {
         setConfirmingHandoverOrder({
           ...confirmingHandoverOrder,
           paymentStatus: 'paid',
+          paymentMode: updated.paymentMode || payload.paymentMode,
+          paymentSplit: updated.paymentSplit ?? payload.paymentSplit ?? null,
         });
       }
     } catch (err) {
@@ -1199,6 +1276,164 @@ export default function StaffOrders() {
                 className="clay-btn clay-light w-full py-3 min-h-[52px] text-base font-semibold flex items-center justify-center"
               >
                 Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {settleOrder && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4"
+          onClick={() => !actionLoadingPaidId && setSettleOrder(null)}
+        >
+          <div
+            className="clay-card max-w-md w-full p-6 space-y-4 shadow-2xl border border-[#e6d5b8] bg-[#fffdf9]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-lg font-extrabold text-[#2a1a10]">
+                  Settle Payment — #{settleOrder.orderNumber || String(settleOrder.id || settleOrder._id).slice(-5)}
+                </h3>
+                <p className="text-sm font-bold text-[#9c6f2e] mt-0.5">
+                  Total Amount: ₹{Number(settleOrder.totalAmount || 0).toFixed(2)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSettleOrder(null)}
+                disabled={Boolean(actionLoadingPaidId)}
+                className="p-1.5 rounded-lg text-[#5c3d28] hover:bg-[#f3e5cc]"
+                aria-label="Close"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {[
+                { key: 'cash', label: 'Cash' },
+                { key: 'upi', label: 'UPI' },
+                { key: 'card', label: 'Card' },
+                { key: 'split', label: 'Split' },
+              ].map((m) => (
+                <button
+                  key={m.key}
+                  type="button"
+                  onClick={() => setSettleMode(m.key)}
+                  className={`py-2.5 px-3 rounded-xl text-sm font-bold border transition-all ${
+                    settleMode === m.key
+                      ? 'bg-[#2a1a10] text-[#f5d08a] border-[#2a1a10] shadow-sm'
+                      : 'bg-white text-[#2a1a10] border-[#e6d5b8] hover:bg-[#faf3e6]'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+
+            {settleMode === 'split' && (
+              <div className="space-y-3 p-3.5 rounded-xl bg-[#faf3e6] border border-[#e6d5b8]">
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { key: 'cash_upi', label: 'Cash + UPI' },
+                    { key: 'cash_card', label: 'Cash + Card' },
+                    { key: 'upi_card', label: 'UPI + Card' },
+                  ].map((p) => (
+                    <button
+                      key={p.key}
+                      type="button"
+                      onClick={() => {
+                        setSettleSplitPreset(p.key);
+                        setSettleSplit({ cash: '', upi: '', card: '' });
+                      }}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-bold border ${
+                        settleSplitPreset === p.key
+                          ? 'bg-[#9c6f2e] text-white border-[#9c6f2e]'
+                          : 'bg-white text-[#5c3d28] border-[#e6d5b8]'
+                      }`}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  {(['cash', 'upi', 'card']).map((field) => {
+                    const pairFields =
+                      settleSplitPreset === 'cash_upi'
+                        ? ['cash', 'upi']
+                        : settleSplitPreset === 'cash_card'
+                        ? ['cash', 'card']
+                        : ['upi', 'card'];
+                    const isHighlighted = pairFields.includes(field);
+                    return (
+                      <label key={field} className="block">
+                        <span className="text-xs font-bold uppercase tracking-wide text-[#5c3d28]">
+                          {field === 'upi' ? 'UPI' : field.charAt(0).toUpperCase() + field.slice(1)} (₹)
+                        </span>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          placeholder="0.00"
+                          value={settleSplit[field]}
+                          onChange={(e) => handleSplitFieldChange(field, e.target.value)}
+                          className={`mt-1 w-full px-2.5 py-2 rounded-lg border text-sm font-bold text-[#2a1a10] bg-white focus:outline-none focus:ring-2 focus:ring-[#c9963a] ${
+                            isHighlighted ? 'border-[#c9963a]' : 'border-[#e6d5b8] opacity-80'
+                          }`}
+                        />
+                      </label>
+                    );
+                  })}
+                </div>
+
+                {(() => {
+                  const total = Number(Number(settleOrder.totalAmount || 0).toFixed(2));
+                  const sum = Number(
+                    (
+                      (Number(settleSplit.cash) || 0) +
+                      (Number(settleSplit.upi) || 0) +
+                      (Number(settleSplit.card) || 0)
+                    ).toFixed(2)
+                  );
+                  const diff = Number((total - sum).toFixed(2));
+                  return (
+                    <div className="flex items-center justify-between text-xs font-bold">
+                      <span className="text-[#5c3d28]">Entered: ₹{sum.toFixed(2)}</span>
+                      <span className={diff === 0 ? 'text-emerald-700' : 'text-amber-700'}>
+                        {diff === 0 ? 'Balanced ✓' : diff > 0 ? `Remaining: ₹${diff.toFixed(2)}` : `Over by: ₹${Math.abs(diff).toFixed(2)}`}
+                      </span>
+                    </div>
+                  );
+                })()}
+              </div>
+            )}
+
+            <div className="flex gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setSettleOrder(null)}
+                disabled={Boolean(actionLoadingPaidId)}
+                className="clay-btn clay-light flex-1 py-2.5 text-sm font-bold"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmSettlePayment}
+                disabled={Boolean(actionLoadingPaidId)}
+                className="clay-btn clay-gold flex-1 py-2.5 text-sm font-bold flex items-center justify-center gap-1.5 disabled:opacity-50"
+              >
+                {actionLoadingPaidId ? (
+                  <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                ) : (
+                  <>
+                    <CheckCircle2 size={16} />
+                    <span>Confirm Paid</span>
+                  </>
+                )}
               </button>
             </div>
           </div>

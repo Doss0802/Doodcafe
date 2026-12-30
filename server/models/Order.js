@@ -93,8 +93,13 @@ const Order = sequelize.define('Order', {
     defaultValue: 'pending',
   },
   paymentMode: {
-    type: DataTypes.ENUM('cash', 'upi'),
+    type: DataTypes.ENUM('cash', 'upi', 'card', 'split'),
     defaultValue: 'cash',
+  },
+  paymentSplit: {
+    type: DataTypes.JSONB,
+    allowNull: true,
+    defaultValue: null,
   },
   paymentStatus: {
     type: DataTypes.STRING(20),

@@ -59,14 +59,15 @@ const placeOrder = async (req, res, next) => {
     const rawTable = tableNumber || tableNo;
     const resolvedTableNumber = resolvedOrderType === 'dine-in' && rawTable ? String(rawTable).trim() : null;
     const initialStatus = 'pending';
-    const resolvedPaymentMode = (paymentMode && ['cash', 'upi'].includes(paymentMode)) ? paymentMode : 'cash';
+    const allowedModes = isStaffOrAdmin ? ['cash', 'upi', 'card', 'split'] : ['cash', 'upi'];
+    const resolvedPaymentMode = (paymentMode && allowedModes.includes(paymentMode)) ? paymentMode : 'cash';
 
     const resolvedCustomerName = customerName ? customerName.trim() : (req.user?.name || 'Customer');
     const resolvedCustomerPhone = customerPhone ? customerPhone.trim() : (req.user?.phone || '');
 
     // Server-enforced payment status: never trust client-sent paymentStatus
     let resolvedPaymentStatus = 'pending';
-    if (resolvedPaymentMode === 'cash') {
+    if (['cash', 'card', 'split'].includes(resolvedPaymentMode)) {
       resolvedPaymentStatus = 'cod';
     } else if (resolvedPaymentMode === 'upi') {
       resolvedPaymentStatus = 'pending';

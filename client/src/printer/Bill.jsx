@@ -205,6 +205,12 @@ export default function Bill({ order, config = {}, className = '', innerRef = nu
           <span>Method:</span>
           <span>{bill.paymentMethod}</span>
         </div>
+        {bill.splitEntries && bill.splitEntries.length > 0 && bill.splitEntries.map((entry) => (
+          <div className="bill-payment-row" key={entry.key}>
+            <span>  {entry.label}:</span>
+            <span>INR {entry.amount.toFixed(2)}</span>
+          </div>
+        ))}
         <div className="bill-payment-row">
           <span>Status:</span>
           <span>{bill.paymentStatus}</span>

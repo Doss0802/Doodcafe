@@ -115,6 +115,7 @@ const serializeStaffOrder = (o, resolvedType) => {
     taxRate: plain.taxRate ?? null,
     totalAmount: plain.totalAmount,
     paymentMode: plain.paymentMode,
+    paymentSplit: plain.paymentSplit || null,
     paymentStatus: plain.paymentStatus || (plain.paymentMode === 'cash' ? 'cod' : 'paid'),
     status: plain.status,
     handedOverAt: plain.handedOverAt || null,
@@ -495,6 +496,58 @@ const markOrderPaid = async (req, res, next) => {
       });
     }
 
+    const { paymentMode, paymentSplit } = req.body || {};
+    const allowedModes = ['cash', 'upi', 'card', 'split'];
+    const resolvedMode = paymentMode ? String(paymentMode).toLowerCase().trim() : order.paymentMode;
+    if (!allowedModes.includes(resolvedMode)) {
+      return ApiResponse.error(res, {
+        statusCode: 400,
+        message: 'Invalid paymentMode. Allowed: cash, upi, card, split',
+      });
+    }
+
+    let resolvedSplit = null;
+    if (resolvedMode === 'split') {
+      const cashAmt = Number(Number(paymentSplit?.cash || 0).toFixed(2));
+      const upiAmt = Number(Number(paymentSplit?.upi || 0).toFixed(2));
+      const cardAmt = Number(Number(paymentSplit?.card || 0).toFixed(2));
+
+      if (
+        !Number.isFinite(cashAmt) || cashAmt < 0 ||
+        !Number.isFinite(upiAmt) || upiAmt < 0 ||
+        !Number.isFinite(cardAmt) || cardAmt < 0
+      ) {
+        return ApiResponse.error(res, {
+          statusCode: 400,
+          message: 'Split payment amounts must be valid non-negative numbers',
+        });
+      }
+
+      const nonZeroCount = [cashAmt, upiAmt, cardAmt].filter((v) => v > 0).length;
+      if (nonZeroCount < 2) {
+        return ApiResponse.error(res, {
+          statusCode: 400,
+          message: 'Split payment requires at least 2 non-zero payment methods',
+        });
+      }
+
+      const splitSum = Number((cashAmt + upiAmt + cardAmt).toFixed(2));
+      const orderTotal = Number(Number(order.totalAmount || 0).toFixed(2));
+      if (splitSum !== orderTotal) {
+        return ApiResponse.error(res, {
+          statusCode: 400,
+          message: `Split total (₹${splitSum.toFixed(2)}) must equal order total (₹${orderTotal.toFixed(2)})`,
+        });
+      }
+
+      resolvedSplit = {};
+      if (cashAmt > 0) resolvedSplit.cash = cashAmt;
+      if (upiAmt > 0) resolvedSplit.upi = upiAmt;
+      if (cardAmt > 0) resolvedSplit.card = cardAmt;
+    }
+
+    order.paymentMode = resolvedMode;
+    order.paymentSplit = resolvedSplit;
     order.paymentStatus = 'paid';
     await order.save();
 

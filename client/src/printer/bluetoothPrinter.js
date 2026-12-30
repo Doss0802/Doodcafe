@@ -306,10 +306,14 @@ export async function printEscPosReceipt(slot, order, settings = getPrinterSetti
   parts.push(new Uint8Array([ESC, 0x45, 0x01]));
   parts.push(encodeAsciiLines([padPair('TOTAL:', `INR ${b.total.toFixed(2)}`, cols)]));
   parts.push(new Uint8Array([ESC, 0x45, 0x00]));
+  const splitPrintLines = (b.splitEntries || []).map((entry) =>
+    padPair(`  ${entry.label}:`, `INR ${entry.amount.toFixed(2)}`, cols)
+  );
   parts.push(
     encodeAsciiLines([
       dash,
       `PAYMENT: ${b.paymentMethod} (${b.paymentStatus})`,
+      ...splitPrintLines,
       padPair('Paid:', `INR ${b.paidAmount.toFixed(2)}`, cols),
     ])
   );

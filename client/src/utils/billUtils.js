@@ -86,7 +86,21 @@ function normalizePaymentMethod(mode) {
   const lower = String(mode || 'cash').toLowerCase().trim();
   if (lower === 'upi') return 'UPI';
   if (lower === 'cash') return 'Cash';
+  if (lower === 'card') return 'Card';
+  if (lower === 'split') return 'Split';
   return lower.toUpperCase();
+}
+
+function buildSplitEntries(paymentSplit) {
+  if (!paymentSplit || typeof paymentSplit !== 'object') return [];
+  const labels = { cash: 'Cash', upi: 'UPI', card: 'Card' };
+  return ['cash', 'upi', 'card']
+    .map((key) => {
+      const amount = parseFiniteNumber(paymentSplit[key]);
+      if (amount === null || amount <= 0) return null;
+      return { key, label: labels[key], amount: Number(amount.toFixed(2)) };
+    })
+    .filter(Boolean);
 }
 
 function normalizePaymentStatus(status) {
@@ -251,6 +265,7 @@ export function buildBillData(order = {}, config = BILL_CONFIG) {
     showTaxLines: hasStoredTax || Boolean(mergedConfig.showTaxLines),
     total,
     paymentMethod: normalizePaymentMethod(order?.paymentMode),
+    splitEntries: buildSplitEntries(order?.paymentSplit),
     paymentStatus: normalizePaymentStatus(rawPaymentStatus),
     isPaid,
     paidAmount,
@@ -394,6 +409,11 @@ export function buildWhatsAppBillText(order = {}, config = BILL_CONFIG) {
   lines.push(dashLine);
   lines.push('PAYMENT');
   lines.push(`Method: ${b.paymentMethod}`);
+  if (b.splitEntries && b.splitEntries.length > 0) {
+    b.splitEntries.forEach((entry) => {
+      lines.push(`  ${entry.label}: INR ${entry.amount.toFixed(2)}`);
+    });
+  }
   lines.push(`Status: ${b.paymentStatus}`);
   lines.push(`Paid: INR ${b.paidAmount.toFixed(2)}`);
   if (b.receivedAmount !== null) {
