@@ -26,7 +26,13 @@ const ORDER_TYPE_ICON = { takeaway: '🛍️', delivery: '🛵' };
 /* ── Single order card ──────────────────────────────────────── */
 function OrderCard({ order, orderNumber }) {
   const [expanded, setExpanded] = useState(false);
-  const meta = STATUS_META[order.status] || STATUS_META.pending;
+  const isFailedUpi = order.paymentMode === 'upi' && order.paymentStatus === 'failed';
+  const isPendingUpi = order.paymentMode === 'upi' && order.paymentStatus === 'pending';
+  const meta = isFailedUpi
+    ? { color: '#EF4444', bg: '#FEF2F2', label: 'Payment Failed' }
+    : isPendingUpi
+      ? { color: '#D97706', bg: '#FFFBEB', label: 'Payment Pending' }
+      : (STATUS_META[order.status] || STATUS_META.pending);
   const num = order.orderNumber || orderNumber || 1;
   const items = Array.isArray(order.items)
     ? order.items
@@ -235,7 +241,10 @@ export default function MyOrders() {
   }, [fetchOrders]);
 
   const activeOrder = orders.find(
-    (o) => o && !['delivered', 'handed_over', 'completed', 'cancelled'].includes(o.status)
+    (o) =>
+      o &&
+      !(o.paymentMode === 'upi' && o.paymentStatus !== 'paid') &&
+      !['delivered', 'handed_over', 'completed', 'cancelled'].includes(o.status)
   );
   const hasActiveOrders = Boolean(activeOrder);
   const activeOrderId = activeOrder ? activeOrder.id || activeOrder._id || null : null;

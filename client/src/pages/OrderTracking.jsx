@@ -131,7 +131,13 @@ export default function OrderTracking() {
     );
   }
 
-  const currentMeta = STATUS_META[order.status] || STATUS_META.pending;
+  const isFailedUpi = order.paymentMode === 'upi' && order.paymentStatus === 'failed';
+  const isPendingUpi = order.paymentMode === 'upi' && order.paymentStatus === 'pending';
+  const currentMeta = isFailedUpi
+    ? { label: 'Payment Failed', color: '#EF4444', stepIdx: -1 }
+    : isPendingUpi
+      ? { label: 'Payment Pending', color: '#D97706', stepIdx: -1 }
+      : (STATUS_META[order.status] || STATUS_META.pending);
   const currentStepIndex = currentMeta.stepIdx;
 
   return (
@@ -169,7 +175,16 @@ export default function OrderTracking() {
           </div>
 
           {/* Progress Tracker */}
-          {order.status !== 'cancelled' ? (
+          {isFailedUpi || isPendingUpi ? (
+            <div className="cancelled-banner">
+              <XCircle size={32} />
+              <p>
+                {isFailedUpi
+                  ? 'Payment did not go through. No order was sent to the kitchen.'
+                  : 'Payment is still pending verification. No order has been sent to the kitchen yet.'}
+              </p>
+            </div>
+          ) : order.status !== 'cancelled' ? (
             <div className="progress-tracker">
               {STATUS_STEPS.map((step, index) => {
                 const Icon = step.icon;

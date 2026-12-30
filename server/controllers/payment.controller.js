@@ -326,15 +326,25 @@ const initiatePayment = async (req, res, next) => {
 
     const paytmData = await paytmResponse.json();
     const resultStatus = paytmData?.body?.resultInfo?.resultStatus;
+    const resultCode = paytmData?.body?.resultInfo?.resultCode;
 
     if (resultStatus !== 'S') {
+      console.error('[Paytm initiateTransaction failed]', {
+        paytmOrderId,
+        paytmHost,
+        website,
+        resultCode,
+        resultMsg: paytmData?.body?.resultInfo?.resultMsg,
+      });
+
       await order.update({
         paymentStatus: 'failed',
         gatewayName: 'PAYTM',
         rawGatewayResponse: paytmData?.body || paytmData || null,
       }).catch(() => {});
 
-      const errMsg = paytmData?.body?.resultInfo?.resultMsg || 'Failed to initiate Paytm payment';
+      const baseMsg = paytmData?.body?.resultInfo?.resultMsg || 'Failed to initiate Paytm payment';
+      const errMsg = resultCode ? `${baseMsg} (Code: ${resultCode})` : baseMsg;
       return ApiResponse.error(res, {
         statusCode: 502,
         message: errMsg,
