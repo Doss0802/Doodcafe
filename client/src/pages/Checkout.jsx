@@ -120,7 +120,9 @@ export default function Checkout() {
   // Customer Contact Fields (Required for customers, optional for Staff POS walk-ins)
   const [customerName, setCustomerName] = useState(() => (isStaffPOS ? '' : user?.name || ''));
   const [customerPhone, setCustomerPhone] = useState(() => (isStaffPOS ? '' : user?.phone || ''));
-  const [paymentOption, setPaymentOption] = useState('cod'); // 'cod' | 'paid'
+  const [paymentOption, setPaymentOption] = useState('cod'); // 'cod' | 'paid' | 'card' | 'split'
+  const [splitPreset, setSplitPreset] = useState('cash_upi');
+  const [splitAmounts, setSplitAmounts] = useState({ cash: '', upi: '', card: '' });
 
   useEffect(() => {
     if (isStaffPOS) return;
@@ -462,8 +464,41 @@ export default function Checkout() {
         quantity: i.quantity,
       }));
 
-      const resolvedMode = paymentOption === 'paid' ? 'upi' : 'cash';
+      const resolvedMode =
+        paymentOption === 'paid'
+          ? 'upi'
+          : paymentOption === 'card'
+          ? 'card'
+          : paymentOption === 'split'
+          ? 'split'
+          : 'cash';
       const resolvedTable = selectedOrderType === 'dine-in' ? String(tableNumber).trim() : null;
+
+      let resolvedSplitPayload = null;
+      if (resolvedMode === 'split') {
+        const cashAmt = Number(Number(splitAmounts.cash || 0).toFixed(2));
+        const upiAmt = Number(Number(splitAmounts.upi || 0).toFixed(2));
+        const cardAmt = Number(Number(splitAmounts.card || 0).toFixed(2));
+        const nonZero = [cashAmt, upiAmt, cardAmt].filter((v) => v > 0).length;
+        const splitSum = Number((cashAmt + upiAmt + cardAmt).toFixed(2));
+        const expectedTotal = Number(Number(totalAmount || 0).toFixed(2));
+
+        if (nonZero < 2) {
+          toast.error('Please enter amounts for at least 2 payment methods in Split Payment.');
+          setPlacing(false);
+          return;
+        }
+        if (splitSum !== expectedTotal) {
+          toast.error(`Split total (₹${splitSum.toFixed(2)}) must equal ₹${expectedTotal.toFixed(2)}.`);
+          setPlacing(false);
+          return;
+        }
+        resolvedSplitPayload = {
+          ...(cashAmt > 0 ? { cash: cashAmt } : {}),
+          ...(upiAmt > 0 ? { upi: upiAmt } : {}),
+          ...(cardAmt > 0 ? { card: cardAmt } : {}),
+        };
+      }
 
       const resolvedCustomerName = customerName.trim() || (isStaffPOS ? 'Walk-in Customer' : '');
 
@@ -475,6 +510,7 @@ export default function Checkout() {
         customerName: resolvedCustomerName,
         customerPhone: cleanPhone,
         paymentMode: resolvedMode,
+        ...(resolvedSplitPayload ? { paymentSplit: resolvedSplitPayload } : {}),
         specialInstructions,
         idempotencyKey,
         offerId: matchingOffer?.id || null,
@@ -582,6 +618,7 @@ export default function Checkout() {
         taxRate: createdOrder.taxRate ?? GST_RATE_PERCENT,
         totalAmount: createdOrder.totalAmount ?? totalAmount,
         paymentMode: createdOrder.paymentMode || payload.paymentMode,
+        paymentSplit: createdOrder.paymentSplit ?? payload.paymentSplit ?? null,
         paymentStatus: createdOrder.paymentStatus || (resolvedMode === 'cash' ? 'cod' : 'pending'),
         orderType: payload.orderType,
         specialInstructions,
@@ -953,6 +990,12 @@ export default function Checkout() {
                 {[
                   { value: 'cod', label: '💵 Cash on Delivery / Counter (COD)' },
                   ...(ENABLE_ONLINE_PAYMENT ? [{ value: 'paid', label: '📱 UPI / Online (Paid)' }] : []),
+                  ...(canUseAllOrderTypes
+                    ? [
+                        { value: 'card', label: '💳 Card' },
+                        { value: 'split', label: '✂️ Split Payment' },
+                      ]
+                    : []),
                 ].map(({ value, label }) => (
                   <button
                     key={value}
@@ -962,6 +1005,8 @@ export default function Checkout() {
                     onClick={() => {
                       setPaymentOption(value);
                       if (value === 'paid') setPaymentMode('upi');
+                      else if (value === 'card') setPaymentMode('card');
+                      else if (value === 'split') setPaymentMode('split');
                       else setPaymentMode('cash');
                     }}
                   >
@@ -969,6 +1014,95 @@ export default function Checkout() {
                   </button>
                 ))}
               </div>
+
+              {canUseAllOrderTypes && paymentOption === 'split' && (
+                <div className="mt-3 p-3.5 rounded-xl bg-[#faf3e6] border border-[#e6d5b8] space-y-3">
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      { key: 'cash_upi', label: 'Cash + UPI' },
+                      { key: 'cash_card', label: 'Cash + Card' },
+                      { key: 'upi_card', label: 'UPI + Card' },
+                    ].map((preset) => (
+                      <button
+                        key={preset.key}
+                        type="button"
+                        onClick={() => {
+                          setSplitPreset(preset.key);
+                          setSplitAmounts({ cash: '', upi: '', card: '' });
+                        }}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-bold border ${
+                          splitPreset === preset.key
+                            ? 'bg-[#9c6f2e] text-white border-[#9c6f2e]'
+                            : 'bg-white text-[#5c3d28] border-[#e6d5b8]'
+                        }`}
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    {(['cash', 'upi', 'card']).map((field) => {
+                      const pairFields =
+                        splitPreset === 'cash_upi'
+                          ? ['cash', 'upi']
+                          : splitPreset === 'cash_card'
+                          ? ['cash', 'card']
+                          : ['upi', 'card'];
+                      const isHighlighted = pairFields.includes(field);
+                      return (
+                        <label key={field} className="block">
+                          <span className="text-xs font-bold uppercase tracking-wide text-[#5c3d28]">
+                            {field === 'upi' ? 'UPI' : field.charAt(0).toUpperCase() + field.slice(1)} (₹)
+                          </span>
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            placeholder="0.00"
+                            value={splitAmounts[field]}
+                            onChange={(e) => {
+                              const rawVal = e.target.value;
+                              const total = Number(Number(totalAmount || 0).toFixed(2));
+                              const num = rawVal === '' ? 0 : Math.max(0, Math.min(total, Number(rawVal) || 0));
+                              const remaining = rawVal === '' ? '' : Math.max(0, Number((total - num).toFixed(2))).toString();
+                              const otherField = pairFields[0] === field ? pairFields[1] : pairFields[0];
+                              setSplitAmounts((prev) => ({
+                                ...prev,
+                                [field]: rawVal,
+                                ...(pairFields.includes(field) ? { [otherField]: remaining } : {}),
+                              }));
+                            }}
+                            className={`mt-1 w-full px-2.5 py-2 rounded-lg border text-sm font-bold text-[#2a1a10] bg-white focus:outline-none focus:ring-2 focus:ring-[#c9963a] ${
+                              isHighlighted ? 'border-[#c9963a]' : 'border-[#e6d5b8] opacity-80'
+                            }`}
+                          />
+                        </label>
+                      );
+                    })}
+                  </div>
+
+                  {(() => {
+                    const total = Number(Number(totalAmount || 0).toFixed(2));
+                    const sum = Number(
+                      (
+                        (Number(splitAmounts.cash) || 0) +
+                        (Number(splitAmounts.upi) || 0) +
+                        (Number(splitAmounts.card) || 0)
+                      ).toFixed(2)
+                    );
+                    const diff = Number((total - sum).toFixed(2));
+                    return (
+                      <div className="flex items-center justify-between text-xs font-bold">
+                        <span className="text-[#5c3d28]">Entered: ₹{sum.toFixed(2)}</span>
+                        <span className={diff === 0 ? 'text-emerald-700' : 'text-amber-700'}>
+                          {diff === 0 ? 'Balanced ✓' : diff > 0 ? `Remaining: ₹${diff.toFixed(2)}` : `Over by: ₹${Math.abs(diff).toFixed(2)}`}
+                        </span>
+                      </div>
+                    );
+                  })()}
+                </div>
+              )}
             </div>
           </form>
         </section>
@@ -995,6 +1129,8 @@ export default function Checkout() {
               const paymentLabelMap = {
                 'cod': 'Cash on Delivery / Counter (COD)',
                 'paid': 'UPI / Online',
+                'card': 'Card',
+                'split': 'Split Payment',
               };
               const paymentLabel = paymentLabelMap[paymentOption] || paymentOption || '—';
               const customerDisplay = [customerName && customerName.trim(), customerPhone && customerPhone.trim()].filter(Boolean).join(' · ') || '—';

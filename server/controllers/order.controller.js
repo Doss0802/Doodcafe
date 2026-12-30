@@ -24,7 +24,7 @@ const placeOrder = async (req, res, next) => {
       });
     }
 
-    let { items, paymentMode, customerName, customerPhone, specialInstructions, orderType, customer_location, deliveryAddress, coordinates, tableNumber, tableNo, idempotencyKey, offerId } = req.body;
+    let { items, paymentMode, paymentSplit, customerName, customerPhone, specialInstructions, orderType, customer_location, deliveryAddress, coordinates, tableNumber, tableNo, idempotencyKey, offerId } = req.body;
 
     // Idempotency: return existing order for duplicate requests with the same key
     if (idempotencyKey && typeof idempotencyKey === 'string' && idempotencyKey.trim()) {
@@ -175,6 +175,7 @@ const placeOrder = async (req, res, next) => {
         totalAmount: totals.totalAmount,
         orderType: resolvedOrderType,
         paymentMode: resolvedPaymentMode,
+        paymentSplit: resolvedPaymentMode === 'split' && paymentSplit && typeof paymentSplit === 'object' ? paymentSplit : null,
         paymentStatus: resolvedPaymentStatus,
         tableNumber: resolvedTableNumber,
         customerName: resolvedCustomerName,
