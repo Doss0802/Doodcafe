@@ -22,8 +22,10 @@ const useAuthStore = create(
           // ApiResponse wraps payload under data.data
           const payload = data.data ?? data;
           const token = payload.accessToken;
+          const refresh = payload.refreshToken;
           const user = payload.user;
           localStorage.setItem('accessToken', token);
+          if (refresh) localStorage.setItem('refreshToken', refresh);
           set({ user, accessToken: token, isAuthenticated: true, isLoading: false });
           rebindPushSubscriptionSilently(user?.role);
           return data;
@@ -39,8 +41,10 @@ const useAuthStore = create(
           // ApiResponse wraps payload under data.data
           const payload = data.data ?? data;
           const token = payload.accessToken;
+          const refresh = payload.refreshToken;
           const user = payload.user;
           localStorage.setItem('accessToken', token);
+          if (refresh) localStorage.setItem('refreshToken', refresh);
           set({ user, accessToken: token, isAuthenticated: true, isLoading: false });
           rebindPushSubscriptionSilently(user?.role);
           return data;
@@ -57,6 +61,7 @@ const useAuthStore = create(
         // Clear client auth immediately so UI and route guards never freeze waiting on network calls
         if (typeof localStorage !== 'undefined') {
           localStorage.removeItem('accessToken');
+          localStorage.removeItem('refreshToken');
         }
         useCartStore.getState().clearActiveOffer();
         set({ user: null, accessToken: null, isAuthenticated: false });
@@ -81,6 +86,10 @@ const useAuthStore = create(
         try {
           const { data } = await axiosInstance.get('/auth/me');
           const u = data.data?.user ?? data.user;
+          const slidingRefresh = data.data?.refreshToken;
+          if (slidingRefresh && typeof localStorage !== 'undefined') {
+            localStorage.setItem('refreshToken', slidingRefresh);
+          }
           if (u) {
             const resolvedRole = u.role ?? get().user?.role ?? 'customer';
             set((state) => ({
@@ -101,6 +110,7 @@ const useAuthStore = create(
           if (status === 401 || status === 403) {
             await unsubscribePushSilently();
             localStorage.removeItem('accessToken');
+            localStorage.removeItem('refreshToken');
             set({ user: null, accessToken: null, isAuthenticated: false });
           }
         }
@@ -115,6 +125,7 @@ const useAuthStore = create(
       clearAuth: () => {
         unsubscribePushSilently();
         localStorage.removeItem('accessToken');
+        localStorage.removeItem('refreshToken');
         useCartStore.getState().clearActiveOffer();
         set({ user: null, accessToken: null, isAuthenticated: false });
       },

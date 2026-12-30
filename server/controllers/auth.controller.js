@@ -6,7 +6,7 @@ const User = require('../models/User');
 const ApiResponse = require('../utils/ApiResponse');
 const AppError = require('../utils/AppError');
 const {
-  SEVEN_DAYS_MS,
+  TEN_DAYS_MS,
   generateAccessToken,
   generateRefreshToken,
   setRefreshCookie,
@@ -55,23 +55,24 @@ const register = async (req, res, next) => {
       newUser.role = 'admin';
     }
 
-    const sessionExpiresAt = Date.now() + SEVEN_DAYS_MS;
+    const sessionExpiresAt = Date.now() + TEN_DAYS_MS;
     const accessToken  = generateAccessToken(newUser);
     const refreshToken = generateRefreshToken(newUser, newUser.tokenVersion, newUser.role, {
       sessionExpiresAt,
-      expiresIn: '7d',
+      expiresIn: '10d',
     });
 
     newUser.refreshToken = refreshToken;
     await newUser.save();
 
-    setRefreshCookie(res, refreshToken, SEVEN_DAYS_MS);
+    setRefreshCookie(res, refreshToken, TEN_DAYS_MS);
 
     return ApiResponse.success(res, {
       statusCode: 201,
       message: 'Registration successful',
       data: {
         accessToken,
+        refreshToken,
         user: {
           id: newUser.id,
           name: newUser.name,
@@ -139,23 +140,24 @@ const login = async (req, res, next) => {
       await user.resetFailedLogin();
     }
 
-    const sessionExpiresAt = Date.now() + SEVEN_DAYS_MS;
+    const sessionExpiresAt = Date.now() + TEN_DAYS_MS;
     const accessToken  = generateAccessToken(user);
     const refreshToken = generateRefreshToken(user, user.tokenVersion, user.role, {
       sessionExpiresAt,
-      expiresIn: '7d',
+      expiresIn: '10d',
     });
 
     user.refreshToken = refreshToken;
     await user.save();
 
-    setRefreshCookie(res, refreshToken, SEVEN_DAYS_MS);
+    setRefreshCookie(res, refreshToken, TEN_DAYS_MS);
 
     return ApiResponse.success(res, {
       statusCode: 200,
       message: 'Login successful',
       data: {
         accessToken,
+        refreshToken,
         user: {
           id: user.id,
           name: user.name,
@@ -176,18 +178,19 @@ const login = async (req, res, next) => {
 // @access Public (Requires refresh cookie)
 const refreshToken = async (req, res, next) => {
   try {
-    const token = req.cookies.refreshToken;
+    const token = req.cookies?.refreshToken || req.body?.refreshToken;
     if (!token) {
       return ApiResponse.error(res, {
         statusCode: 401,
-        message: 'No refresh token cookie provided',
+        message: 'No refresh token provided',
       });
     }
 
     const decoded = jwt.verify(token, process.env.JWT_REFRESH_SECRET);
     const user = await User.findByPk(decoded.id);
 
-    if (!user || user.refreshToken !== token || (decoded.tokenVersion !== undefined && decoded.tokenVersion !== user.tokenVersion)) {
+    // Multi-device safe: validate user & tokenVersion (only logoutAllDevices / user deletion revokes)
+    if (!user || (decoded.tokenVersion !== undefined && decoded.tokenVersion !== user.tokenVersion)) {
       clearRefreshCookie(res);
       return ApiResponse.error(res, {
         statusCode: 403,
@@ -195,35 +198,32 @@ const refreshToken = async (req, res, next) => {
       });
     }
 
-    // Strict 7-day fixed deadline from initial login
+    // 10-day sliding inactivity check
     const sessionExpiresAt = decoded.sessionExpiresAt || (decoded.exp ? decoded.exp * 1000 : Date.now());
-    const remainingMs = sessionExpiresAt - Date.now();
-    if (remainingMs <= 0) {
-      user.refreshToken = null;
-      await user.save();
+    if (sessionExpiresAt <= Date.now()) {
       clearRefreshCookie(res);
       return ApiResponse.error(res, {
         statusCode: 403,
-        message: 'Session expired after 7 days. Please log in again.',
+        message: 'Session expired after 10 days of inactivity. Please log in again.',
       });
     }
 
-    const remainingSeconds = Math.max(1, Math.floor(remainingMs / 1000));
+    const nextExpiresAt = Date.now() + TEN_DAYS_MS;
     const newAccessToken  = generateAccessToken(user);
     const newRefreshToken = generateRefreshToken(user, user.tokenVersion, user.role, {
-      sessionExpiresAt,
-      expiresIn: remainingSeconds,
+      sessionExpiresAt: nextExpiresAt,
+      expiresIn: '10d',
     });
 
     user.refreshToken = newRefreshToken;
     await user.save();
 
-    setRefreshCookie(res, newRefreshToken, remainingMs);
+    setRefreshCookie(res, newRefreshToken, TEN_DAYS_MS);
 
     return ApiResponse.success(res, {
       statusCode: 200,
       message: 'Token refreshed',
-      data: { accessToken: newAccessToken },
+      data: { accessToken: newAccessToken, refreshToken: newRefreshToken },
     });
   } catch (error) {
     clearRefreshCookie(res);
@@ -291,14 +291,24 @@ const getMe = async (req, res, next) => {
   try {
     const userId = req.user?.id || req.user?._id;
     const user = await User.findByPk(userId, {
-      attributes: ['id', 'name', 'email', 'username', 'phone', 'role'],
+      attributes: ['id', 'name', 'email', 'username', 'phone', 'role', 'tokenVersion'],
     });
     if (!user) {
       return ApiResponse.error(res, { statusCode: 404, message: 'User not found.' });
     }
+
+    // Slide the 10-day inactivity window forward when the user opens/uses the app
+    const nextExpiresAt = Date.now() + TEN_DAYS_MS;
+    const freshRefreshToken = generateRefreshToken(user, user.tokenVersion, user.role, {
+      sessionExpiresAt: nextExpiresAt,
+      expiresIn: '10d',
+    });
+    setRefreshCookie(res, freshRefreshToken, TEN_DAYS_MS);
+
     return ApiResponse.success(res, {
       statusCode: 200,
       data: {
+        refreshToken: freshRefreshToken,
         user: {
           id: user.id,
           name: user.name,

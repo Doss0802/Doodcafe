@@ -76,13 +76,19 @@ axiosInstance.interceptors.response.use(
       isRefreshing = true;
 
       try {
+        const storedRefresh =
+          typeof localStorage !== 'undefined' ? localStorage.getItem('refreshToken') : null;
         const { data } = await axios.post(
           `${API_URL}/auth/refresh`,
-          {},
+          storedRefresh ? { refreshToken: storedRefresh } : {},
           { withCredentials: true }
         );
         const newToken = data.accessToken || data.data?.accessToken;
+        const newRefresh = data.refreshToken || data.data?.refreshToken;
         localStorage.setItem('accessToken', newToken);
+        if (newRefresh) {
+          localStorage.setItem('refreshToken', newRefresh);
+        }
         if (typeof window !== 'undefined') {
           window.dispatchEvent(new CustomEvent('doodcafe:token-refreshed', { detail: newToken }));
         }
@@ -91,33 +97,37 @@ axiosInstance.interceptors.response.use(
         return axiosInstance(originalRequest);
       } catch (refreshError) {
         processQueue(refreshError, null);
-        // Clean up any active push subscription before clearing token on forced session expiry
-        try {
-          if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window) {
-            const reg = await navigator.serviceWorker.getRegistration('/');
-            const sub = reg ? await reg.pushManager.getSubscription() : null;
-            if (sub?.endpoint) {
-              await axios.post(`${API_URL}/push/unsubscribe`, { endpoint: sub.endpoint }).catch(() => {});
-              await sub.unsubscribe().catch(() => {});
+        const refreshStatus = refreshError?.response?.status;
+        // Only force-logout on explicit 401/403 from /auth/refresh — never on transient 502/503/504 or network timeouts
+        if (refreshStatus === 401 || refreshStatus === 403) {
+          try {
+            if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window) {
+              const reg = await navigator.serviceWorker.getRegistration('/');
+              const sub = reg ? await reg.pushManager.getSubscription() : null;
+              if (sub?.endpoint) {
+                await axios.post(`${API_URL}/push/unsubscribe`, { endpoint: sub.endpoint }).catch(() => {});
+                await sub.unsubscribe().catch(() => {});
+              }
             }
+          } catch (_) {}
+          localStorage.removeItem('accessToken');
+          localStorage.removeItem('refreshToken');
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new Event('doodcafe:auth-expired'));
           }
-        } catch (_) {}
-        localStorage.removeItem('accessToken');
-        if (typeof window !== 'undefined') {
-          window.dispatchEvent(new Event('doodcafe:auth-expired'));
-        }
-        // Trigger clean SPA navigation (no full-page reload) when user was on a protected operation,
-        // and never redirect if already on /login so ServerWakeupLoader is not re-triggered.
-        if (
-          typeof window !== 'undefined' &&
-          window.location.pathname !== '/login' &&
-          (originalRequest.url?.includes('/orders') ||
-            originalRequest.url?.includes('/admin') ||
-            originalRequest.url?.includes('/auth/me'))
-        ) {
-          window.dispatchEvent(
-            new CustomEvent('doodcafe:auth-redirect', { detail: { to: '/login' } })
-          );
+          // Trigger clean SPA navigation (no full-page reload) when user was on a protected operation,
+          // and never redirect if already on /login so ServerWakeupLoader is not re-triggered.
+          if (
+            typeof window !== 'undefined' &&
+            window.location.pathname !== '/login' &&
+            (originalRequest.url?.includes('/orders') ||
+              originalRequest.url?.includes('/admin') ||
+              originalRequest.url?.includes('/auth/me'))
+          ) {
+            window.dispatchEvent(
+              new CustomEvent('doodcafe:auth-redirect', { detail: { to: '/login' } })
+            );
+          }
         }
         return Promise.reject(refreshError);
       } finally {

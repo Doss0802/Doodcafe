@@ -26,17 +26,17 @@ const generateAccessToken = (user, tokenVersion = 0, role = 'customer') => {
   return jwt.sign(
     payload,
     process.env.JWT_ACCESS_SECRET,
-    { expiresIn: process.env.JWT_ACCESS_EXPIRES || '15m' }
+    { expiresIn: process.env.JWT_ACCESS_EXPIRES || '24h' }
   );
 };
 
-const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+const TEN_DAYS_MS = 10 * 24 * 60 * 60 * 1000;
 
 /**
- * Generate Refresh Token with strict 7-day lifetime (or remaining lifetime from sessionExpiresAt)
+ * Generate Refresh Token with 10-day sliding inactivity window
  */
 const generateRefreshToken = (user, tokenVersion = 0, role = 'customer', options = {}) => {
-  const sessionExpiresAt = options.sessionExpiresAt || (Date.now() + SEVEN_DAYS_MS);
+  const sessionExpiresAt = options.sessionExpiresAt || (Date.now() + TEN_DAYS_MS);
   let payload;
   if (user && typeof user === 'object' && !Array.isArray(user)) {
     payload = {
@@ -52,14 +52,14 @@ const generateRefreshToken = (user, tokenVersion = 0, role = 'customer', options
   return jwt.sign(
     payload,
     process.env.JWT_REFRESH_SECRET,
-    { expiresIn: options.expiresIn || process.env.JWT_REFRESH_EXPIRES || '7d' }
+    { expiresIn: options.expiresIn || process.env.JWT_REFRESH_EXPIRES || '10d' }
   );
 };
 
 /**
  * Set Refresh Token in secure HttpOnly cookie (cross-site compatible on Render)
  */
-const setRefreshCookie = (res, token, maxAge = SEVEN_DAYS_MS) => {
+const setRefreshCookie = (res, token, maxAge = TEN_DAYS_MS) => {
   const isProduction = process.env.NODE_ENV === 'production';
   const cookieDomain = process.env.COOKIE_DOMAIN ? process.env.COOKIE_DOMAIN.trim() : '';
   res.cookie('refreshToken', token, {
@@ -88,7 +88,7 @@ const clearRefreshCookie = (res) => {
 };
 
 module.exports = {
-  SEVEN_DAYS_MS,
+  TEN_DAYS_MS,
   generateAccessToken,
   generateRefreshToken,
   setRefreshCookie,
