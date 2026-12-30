@@ -5,6 +5,7 @@ import axiosInstance from '../api/axiosInstance';
 import HeroOffersBadge from '../components/HeroOffersBadge';
 import InstallAppModal from '../components/InstallAppModal';
 import usePwaInstall from '../hooks/usePwaInstall';
+import useAuthStore from '../store/authStore';
 
 import cafeLogo from '../images/cafe_logo.png';
 
@@ -35,6 +36,8 @@ export default function Home() {
   const rowRef = useRef(null);
   const navigate = useNavigate();
   const { isStandalone, isIOSDevice, canPromptInstall, promptInstall } = usePwaInstall();
+  const user = useAuthStore((s) => s.user);
+  const canUseAllOrderTypes = ['staff', 'admin', 'manager'].includes(user?.role);
   const [pendingAction, setPendingAction] = useState(null);
 
   const handleAppActionClick = (e, action) => {
@@ -153,33 +156,59 @@ export default function Home() {
                   </Link>
 
                   <Link
-                    to="/menu?type=takeaway"
-                    onClick={(e) =>
+                    to={canUseAllOrderTypes ? '/menu?type=takeaway' : '#'}
+                    aria-disabled={!canUseAllOrderTypes}
+                    tabIndex={!canUseAllOrderTypes ? -1 : undefined}
+                    onClick={(e) => {
+                      if (!canUseAllOrderTypes) {
+                        e.preventDefault();
+                        return;
+                      }
                       handleAppActionClick(e, {
                         route: '/menu?type=takeaway',
                         orderType: 'takeaway',
                         label: 'Takeaway',
-                      })
-                    }
-                    className="hero-btn hero-btn-gold"
+                      });
+                    }}
+                    className={`hero-btn hero-btn-gold relative ${
+                      !canUseAllOrderTypes ? 'opacity-50 pointer-events-none grayscale-[50%]' : ''
+                    }`}
                   >
                     <ShoppingBag className="hero-btn-icon" size={19} />
                     <span className="hero-btn-title">Takeaway</span>
+                    {!canUseAllOrderTypes && (
+                      <span className="ml-1 px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[9px] font-extrabold leading-none">
+                        Coming Soon
+                      </span>
+                    )}
                   </Link>
 
                   <Link
-                    to="/menu?type=delivery"
-                    onClick={(e) =>
+                    to={canUseAllOrderTypes ? '/menu?type=delivery' : '#'}
+                    aria-disabled={!canUseAllOrderTypes}
+                    tabIndex={!canUseAllOrderTypes ? -1 : undefined}
+                    onClick={(e) => {
+                      if (!canUseAllOrderTypes) {
+                        e.preventDefault();
+                        return;
+                      }
                       handleAppActionClick(e, {
                         route: '/menu?type=delivery',
                         orderType: 'delivery',
                         label: 'Online Order',
-                      })
-                    }
-                    className="hero-btn hero-btn-gold"
+                      });
+                    }}
+                    className={`hero-btn hero-btn-gold relative ${
+                      !canUseAllOrderTypes ? 'opacity-50 pointer-events-none grayscale-[50%]' : ''
+                    }`}
                   >
                     <Bike className="hero-btn-icon" size={19} />
                     <span className="hero-btn-title">Online Order</span>
+                    {!canUseAllOrderTypes && (
+                      <span className="ml-1 px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[9px] font-extrabold leading-none">
+                        Coming Soon
+                      </span>
+                    )}
                   </Link>
                 </div>
 
