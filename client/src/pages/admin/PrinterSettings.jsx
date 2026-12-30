@@ -154,7 +154,7 @@ export default function PrinterSettings() {
     try {
       await printKotOrder(
         { ...SAMPLE_KOT_ORDER, createdAt: new Date().toISOString() },
-        { staffName: user?.name || 'Staff', isReprint: false }
+        { staffName: user?.name || 'Staff' }
       );
     } catch (err) {
       toast.error(err?.message || 'Test KOT print failed');

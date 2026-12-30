@@ -105,7 +105,7 @@ export async function printBillOrder(order, config = {}) {
  */
 export async function printKotOrder(
   order,
-  { staffName = 'Staff', isReprint = false, paperWidth, showHeader, showFooter } = {}
+  { staffName = 'Staff', paperWidth, showHeader, showFooter } = {}
 ) {
   if (!order) return;
   const settings = getPrinterSettings();
@@ -118,7 +118,7 @@ export async function printKotOrder(
       await printEscPosKot(
         'kot',
         order,
-        { staffName, isReprint },
+        { staffName },
         {
           ...settings,
           paperWidth: resolvedPaper,
@@ -136,7 +136,6 @@ export async function printKotOrder(
     createElement(KotTicket, {
       order,
       staffName,
-      isReprint,
       paperWidth: resolvedPaper,
       showHeader: resolvedHeader,
       showFooter: resolvedFooter,

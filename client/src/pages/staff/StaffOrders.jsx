@@ -442,13 +442,12 @@ export default function StaffOrders() {
     }
   };
 
-  // ─── Print / Reprint 80mm KOT Ticket ───
+  // ─── Print 80mm KOT Ticket ───
   const handlePrintKot = useCallback(
     async (ord) => {
       if (!ord) return;
       const targetId = ord.id || ord._id;
       const staffName = staffUser?.name || 'Staff';
-      let isReprint = Number(ord.kotCount) > 0;
       let nextCount = (Number(ord.kotCount) || 0) + 1;
 
       if (targetId) {
@@ -457,7 +456,6 @@ export default function StaffOrders() {
           const data = res?.data?.data;
           if (data) {
             nextCount = Number(data.kotCount) || nextCount;
-            isReprint = Boolean(data.isReprint);
             setTakeawayOrders((prev) =>
               prev.map((o) =>
                 (o.id || o._id) === targetId
@@ -473,13 +471,13 @@ export default function StaffOrders() {
             refetchLiveOrdersRef.current?.(true);
           }
         } catch {
-          toast.error('Could not record KOT reprint count');
+          toast.error('Could not record KOT print count');
         }
       }
 
       await printKotOrder(
         { ...ord, kotCount: nextCount },
-        { staffName, isReprint }
+        { staffName }
       );
     },
     [staffUser?.name]
@@ -1368,7 +1366,7 @@ function TakeawayOrderCard({
               className="clay-btn clay-light flex-1 py-2 min-h-[44px] text-xs font-bold flex items-center justify-center gap-1.5 text-amber-900 bg-amber-50 border border-amber-300"
             >
               <ChefHat size={14} />
-              <span>{Number(order.kotCount) > 0 ? 'Reprint KOT' : 'Print KOT'}</span>
+              <span>Print KOT</span>
             </button>
           )}
         </div>
@@ -1595,7 +1593,7 @@ function DineInOrderCard({ order, onStatusChange, actionLoadingId, onMarkPaid, a
               className="clay-btn clay-light flex-1 py-2 min-h-[44px] text-xs font-bold flex items-center justify-center gap-1.5 text-amber-900 bg-amber-50 border border-amber-300"
             >
               <ChefHat size={14} />
-              <span>{Number(order.kotCount) > 0 ? 'Reprint KOT' : 'Print KOT'}</span>
+              <span>Print KOT</span>
             </button>
           )}
         </div>

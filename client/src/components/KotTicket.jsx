@@ -9,7 +9,6 @@ import './Bill.css';
 export default function KotTicket({
   order,
   staffName = 'Staff',
-  isReprint = false,
   paperWidth,
   showHeader,
   showFooter,
@@ -24,14 +23,9 @@ export default function KotTicket({
   const bill = buildBillData(order);
   const tokenNumber = order.orderNumber || String(order.id || order._id || '').slice(-4) || '—';
   const creator = String(staffName || 'Staff').trim() || 'Staff';
-  const isShowReprint = Boolean(isReprint || Number(order.kotCount) > 1);
 
   return (
     <div className="bill-receipt kot-ticket" data-paper={resolvedPaper}>
-      {isShowReprint && (
-        <div className="kot-reprint-banner">*** REPRINT ***</div>
-      )}
-
       {isHeaderVisible && (
         <>
           <div className="kot-header">

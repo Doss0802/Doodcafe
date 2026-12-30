@@ -1,5 +1,6 @@
 import { BILL_CONFIG, getPrinterSettings, savePrinterSettings } from '../config/billConfig';
 import { buildBillData } from './billUtils';
+import billLogo from '../assets/bill-logo.png';
 
 const THERMAL_GATT_SERVICES = [
   '000018f0-0000-1000-8000-00805f9b34fb',
@@ -185,6 +186,62 @@ function padPair(left, right, width) {
   return `${l}${' '.repeat(gap)}${r}`;
 }
 
+async function rasterizeLogoToEscPos(logoUrl, targetWidthPx = 320) {
+  if (typeof document === 'undefined' || !logoUrl) return null;
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const el = new Image();
+      el.crossOrigin = 'anonymous';
+      el.onload = () => resolve(el);
+      el.onerror = reject;
+      el.src = logoUrl;
+    });
+
+    const width = Math.max(8, Math.floor(targetWidthPx / 8) * 8);
+    const scale = width / (img.naturalWidth || width);
+    const height = Math.max(1, Math.round((img.naturalHeight || width) * scale));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, width, height);
+    ctx.drawImage(img, 0, 0, width, height);
+
+    const { data } = ctx.getImageData(0, 0, width, height);
+    const bytesPerRow = width / 8;
+    const bitmap = new Uint8Array(bytesPerRow * height);
+
+    for (let y = 0; y < height; y++) {
+      for (let xByte = 0; xByte < bytesPerRow; xByte++) {
+        let byteVal = 0;
+        for (let bit = 0; bit < 8; bit++) {
+          const x = xByte * 8 + bit;
+          const idx = (y * width + x) * 4;
+          const alpha = data[idx + 3];
+          const lum = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+          if (alpha > 128 && lum < 165) {
+            byteVal |= 1 << (7 - bit);
+          }
+        }
+        bitmap[y * bytesPerRow + xByte] = byteVal;
+      }
+    }
+
+    const xL = bytesPerRow & 0xff;
+    const xH = (bytesPerRow >> 8) & 0xff;
+    const yL = height & 0xff;
+    const yH = (height >> 8) & 0xff;
+    const header = new Uint8Array([GS, 0x76, 0x30, 0x00, xL, xH, yL, yH]);
+    return concatBytes(header, bitmap, new Uint8Array([0x0a]));
+  } catch {
+    return null;
+  }
+}
+
 export async function printEscPosReceipt(slot, order, settings = getPrinterSettings()) {
   const cols = settings.paperWidth === '58mm' ? 32 : 48;
   const eq = '='.repeat(cols);
@@ -197,7 +254,13 @@ export async function printEscPosReceipt(slot, order, settings = getPrinterSetti
   const parts = [new Uint8Array([ESC, 0x40])]; // ESC @ init
 
   if (settings.showHeader !== false) {
-    parts.push(new Uint8Array([ESC, 0x61, 0x01, ESC, 0x45, 0x01])); // center + bold
+    parts.push(new Uint8Array([ESC, 0x61, 0x01])); // center align
+    const logoWidth = settings.paperWidth === '58mm' ? 220 : 320;
+    const logoBytes = await rasterizeLogoToEscPos(billLogo, logoWidth);
+    if (logoBytes) {
+      parts.push(logoBytes);
+    }
+    parts.push(new Uint8Array([ESC, 0x45, 0x01])); // bold on
     parts.push(encodeAsciiLines([b.config.businessName]));
     parts.push(new Uint8Array([ESC, 0x45, 0x00]));
     parts.push(
@@ -268,7 +331,7 @@ export async function printEscPosReceipt(slot, order, settings = getPrinterSetti
 export async function printEscPosKot(
   slot,
   order,
-  { staffName = 'Staff', isReprint = false } = {},
+  { staffName = 'Staff' } = {},
   settings = getPrinterSettings()
 ) {
   const cols = settings.paperWidth === '58mm' ? 32 : 48;
@@ -277,14 +340,8 @@ export async function printEscPosKot(
   const b = buildBillData(order);
   const tokenNumber = order?.orderNumber || String(order?.id || order?._id || '').slice(-4) || '—';
   const creator = String(staffName || 'Staff').trim() || 'Staff';
-  const showReprint = Boolean(isReprint || Number(order?.kotCount) > 1);
 
   const parts = [new Uint8Array([ESC, 0x40])];
-
-  if (showReprint) {
-    parts.push(new Uint8Array([ESC, 0x61, 0x01, ESC, 0x45, 0x01]));
-    parts.push(encodeAsciiLines(['*** REPRINT ***']));
-  }
 
   if (settings.showHeader !== false) {
     parts.push(new Uint8Array([ESC, 0x61, 0x01, ESC, 0x45, 0x01, GS, 0x21, 0x11]));

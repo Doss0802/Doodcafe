@@ -202,7 +202,7 @@ export default function StaffLiveKitchen({
                         className="clay-btn clay-light flex-1 py-2 min-h-[44px] text-xs font-bold flex items-center justify-center gap-1.5 text-amber-900 bg-amber-50 border border-amber-300 cursor-pointer"
                       >
                         <ChefHat size={14} />
-                        <span>{Number(ord.kotCount) > 0 ? 'Reprint KOT' : 'Print KOT'}</span>
+                        <span>Print KOT</span>
                       </button>
                     )}
                   </div>

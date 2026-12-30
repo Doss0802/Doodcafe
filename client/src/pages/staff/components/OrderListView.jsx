@@ -199,7 +199,7 @@ export default function OrderListView({
                       className="clay-btn clay-light min-h-[44px] px-3.5 py-2 text-xs font-bold flex items-center justify-center gap-1.5 text-amber-900 bg-amber-50 border border-amber-300 cursor-pointer"
                     >
                       <ChefHat size={14} />
-                      <span>{Number(ord.kotCount) > 0 ? 'Reprint KOT' : 'Print KOT'}</span>
+                      <span>Print KOT</span>
                     </button>
                   )}
                 </div>
@@ -338,7 +338,7 @@ export default function OrderListView({
                           className="clay-btn clay-light min-h-[38px] px-3 py-1.5 text-xs font-bold inline-flex items-center gap-1.5 text-amber-900 bg-amber-50 border border-amber-300 cursor-pointer"
                         >
                           <ChefHat size={13} />
-                          <span>{Number(ord.kotCount) > 0 ? 'Reprint KOT' : 'Print KOT'}</span>
+                          <span>Print KOT</span>
                         </button>
                       )}
                     </div>
