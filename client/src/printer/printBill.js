@@ -92,11 +92,12 @@ export async function printBillOrder(order, config = {}) {
       throw new Error('Bluetooth printer not connected — connect it in Printers Settings');
     }
     await printEscPosReceipt('invoice', order, mergedSettings);
+    return true;
   } catch (err) {
     const msg =
       err?.message || 'Bluetooth printer not connected — connect it in Printers Settings';
     toast.error(msg);
-    throw new Error(msg);
+    return false;
   }
 }
 
@@ -122,11 +123,12 @@ export async function printKotOrder(
       throw new Error('Bluetooth printer not connected — connect it in Printers Settings');
     }
     await printEscPosKot('kot', order, { staffName }, mergedSettings);
+    return true;
   } catch (err) {
     const msg =
       err?.message || 'Bluetooth printer not connected — connect it in Printers Settings';
     toast.error(msg);
-    throw new Error(msg);
+    return false;
   }
 }
 
