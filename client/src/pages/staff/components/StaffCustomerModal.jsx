@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
 import { X, Phone, MapPin, ExternalLink, Printer } from 'lucide-react';
 import { getStatusMeta, getPaymentBadgeClass, resolveOrderType } from './staffOrderStatus';
-import Bill from '../../../components/Bill';
-import { printBillOrder } from '../../../utils/printBill';
+import Bill from '../../../printer/Bill';
+import { printBillOrder } from '../../../printer/printBill';
 
 export default function StaffCustomerModal({ order, onClose }) {
   useEffect(() => {

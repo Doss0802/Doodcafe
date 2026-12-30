@@ -1,4 +1,4 @@
-import { getPrinterSettings } from '../config/billConfig';
+import { getPrinterSettings } from './billConfig';
 import { buildBillData } from '../utils/billUtils';
 import './Bill.css';
 

@@ -33,7 +33,7 @@ import OrderMonitor from './components/OrderMonitor';
 import OrderHistory from './components/OrderHistory';
 import OrderInstructionsBox from './components/OrderInstructionsBox';
 import StaffCustomerModal from './components/StaffCustomerModal';
-import { printBillOrder, printKotOrder } from '../../utils/printBill';
+import { printBillOrder, printKotOrder } from '../../printer/printBill';
 import { usePushSubscription, rebindPushSubscriptionSilently } from '../../hooks/usePushSubscription';
 import { useAdminSoundAlerts } from '../../hooks/useAdminSoundAlerts';
 import { playBellSound } from '../../utils/soundNotification';

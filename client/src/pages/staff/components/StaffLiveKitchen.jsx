@@ -9,7 +9,7 @@ import {
   isActiveOrderStatus,
 } from './staffOrderStatus';
 import OrderInstructionsBox from './OrderInstructionsBox';
-import { printBillOrder } from '../../../utils/printBill';
+import { printBillOrder } from '../../../printer/printBill';
 
 export default function StaffLiveKitchen({
   orders = [],

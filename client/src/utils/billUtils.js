@@ -1,4 +1,4 @@
-import { BILL_CONFIG } from '../config/billConfig';
+import { BILL_CONFIG } from '../printer/billConfig';
 
 const VALID_PAPER_WIDTHS = new Set(['58mm', '80mm', 'A4']);
 

@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { BILL_CONFIG, getPrinterSettings } from '../config/billConfig';
+import { BILL_CONFIG, getPrinterSettings } from './billConfig';
 import { buildBillData } from '../utils/billUtils';
 import billLogo from '../assets/bill-logo.png';
 import './Bill.css';

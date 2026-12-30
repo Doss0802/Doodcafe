@@ -1,5 +1,5 @@
-import { BILL_CONFIG, getPrinterSettings, savePrinterSettings } from '../config/billConfig';
-import { buildBillData } from './billUtils';
+import { BILL_CONFIG, getPrinterSettings, savePrinterSettings } from './billConfig';
+import { buildBillData } from '../utils/billUtils';
 import billLogo from '../assets/bill-logo.png';
 
 const THERMAL_GATT_SERVICES = [

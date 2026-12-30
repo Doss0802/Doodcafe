@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { Calendar, History, RefreshCw, Search, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import axiosInstance from '../../../api/axiosInstance';
-import { printBillOrder } from '../../../utils/printBill';
+import { printBillOrder } from '../../../printer/printBill';
 import OrderListView from './OrderListView';
 import StaffCustomerModal from './StaffCustomerModal';
 

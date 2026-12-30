@@ -13,7 +13,7 @@ import OrderListView, {
   parseOrderItems,
   extractTableNum,
 } from './OrderListView';
-import { printBillOrder } from '../../../utils/printBill';
+import { printBillOrder } from '../../../printer/printBill';
 
 const STATUS_TABS = [
   { id: 'all', label: 'All' },

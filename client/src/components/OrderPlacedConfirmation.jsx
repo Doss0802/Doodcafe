@@ -12,9 +12,9 @@ import {
 } from 'lucide-react';
 import { toPng, toBlob } from 'html-to-image';
 import toast from 'react-hot-toast';
-import Bill from './Bill';
+import Bill from '../printer/Bill';
 import { buildWhatsAppBillText } from '../utils/billUtils';
-import { printBillOrder } from '../utils/printBill';
+import { printCustomerBrowserBill } from '../printer/printBill';
 import { usePushSubscription, rebindPushSubscriptionSilently } from '../hooks/usePushSubscription';
 import './OrderPlacedConfirmation.css';
 
@@ -151,7 +151,7 @@ export default function OrderPlacedConfirmation({
   const handlePrint = async () => {
     setPrinting(true);
     try {
-      await printBillOrder(orderData);
+      await printCustomerBrowserBill(orderData);
     } finally {
       setPrinting(false);
     }

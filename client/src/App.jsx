@@ -30,7 +30,7 @@ import MenuManagement from './pages/admin/MenuManagement';
 import AdminEventBookings from './pages/admin/AdminEventBookings';
 import AdminOffers from './pages/admin/AdminOffers';
 import MyStaffs from './pages/admin/MyStaffs';
-import PrinterSettings from './pages/admin/PrinterSettings';
+import PrinterSettings from './printer/PrinterSettings';
 import OffersPage from './pages/OffersPage';
 import StaffOrders from './pages/staff/StaffOrders';
 import BookEvents from './pages/BookEvents';

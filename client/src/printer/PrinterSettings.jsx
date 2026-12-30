@@ -12,17 +12,17 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import AdminNavTabs from '../../components/AdminNavTabs';
-import useAuthStore from '../../store/authStore';
-import { getPrinterSettings, savePrinterSettings } from '../../config/billConfig';
+import AdminNavTabs from '../components/AdminNavTabs';
+import useAuthStore from '../store/authStore';
+import { getPrinterSettings, savePrinterSettings } from './billConfig';
 import {
   isWebBluetoothSupported,
   getActiveBleStatus,
   scanAndConnectBlePrinter,
   reconnectBlePrinter,
   disconnectBlePrinter,
-} from '../../utils/bluetoothPrinter';
-import { printBillOrder, printKotOrder } from '../../utils/printBill';
+} from './bluetoothPrinter';
+import { printBillOrder, printKotOrder } from './printBill';
 
 const SAMPLE_INVOICE_ORDER = {
   id: 'sample-inv-1001',
@@ -90,16 +90,9 @@ export default function PrinterSettings() {
     setSettings(next);
   };
 
-  const handleModeChange = (slot, mode) => {
-    const key = slot === 'kot' ? 'kotPrinter' : 'invoicePrinter';
-    updateSettings({
-      [key]: { ...settings[key], mode },
-    });
-  };
-
   const handleScanPrinter = async (slot) => {
     if (!bleSupported) {
-      toast.error('Web Bluetooth is not supported on this browser. Using System / OS Print.');
+      toast.error('Web Bluetooth is not supported in this browser.');
       return;
     }
     setBusySlot(slot);
@@ -136,7 +129,7 @@ export default function PrinterSettings() {
     disconnectBlePrinter(slot);
     const key = slot === 'kot' ? 'kotPrinter' : 'invoicePrinter';
     updateSettings({
-      [key]: { mode: 'system', name: '', deviceId: '' },
+      [key]: { mode: 'ble', name: '', deviceId: '' },
     });
     syncBleStatus();
     toast.success(`${slot === 'kot' ? 'KOT' : 'Invoice'} printer cleared`);
@@ -163,111 +156,71 @@ export default function PrinterSettings() {
 
   const renderPrinterSlotControls = (slot, printerCfg) => {
     const status = bleStatus[slot];
-    const isBle = printerCfg.mode === 'ble';
     const isBusy = busySlot === slot;
 
     return (
       <div className="space-y-4">
-        {/* Connection Mode Toggle */}
-        <div>
-          <label className="block text-[11px] font-bold uppercase tracking-wider text-[#6E5849] mb-1.5">
-            Print Mode
-          </label>
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => handleModeChange(slot, 'ble')}
-              className={`min-h-[42px] px-3 py-2 rounded-xl text-xs font-extrabold border flex items-center justify-center gap-1.5 cursor-pointer transition ${
-                isBle
-                  ? 'bg-[#2C1E16] text-white border-[#D4A017] shadow-xs'
-                  : 'bg-[#FAF6F0] text-[#5C4033] border-[#E8DDD0] hover:border-amber-400'
-              }`}
-            >
-              <Bluetooth size={14} />
-              <span>Bluetooth (BLE)</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleModeChange(slot, 'system')}
-              className={`min-h-[42px] px-3 py-2 rounded-xl text-xs font-extrabold border flex items-center justify-center gap-1.5 cursor-pointer transition ${
-                !isBle
-                  ? 'bg-[#2C1E16] text-white border-[#D4A017] shadow-xs'
-                  : 'bg-[#FAF6F0] text-[#5C4033] border-[#E8DDD0] hover:border-amber-400'
-              }`}
-            >
-              <Printer size={14} />
-              <span>System / OS Print</span>
-            </button>
-          </div>
-        </div>
-
         {/* Selected Printer Badge & Actions */}
         <div className="p-3.5 rounded-2xl bg-[#FAF6F0] border border-[#E8DDD0] space-y-3">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="min-w-0">
               <span className="text-[10px] font-bold uppercase tracking-wider text-[#6E5849] block">
-                Active Printer
+                Active Bluetooth Printer
               </span>
               <span className="text-sm font-extrabold text-[#2C1E16] truncate block">
-                {isBle
-                  ? printerCfg.name || 'No BLE printer paired'
-                  : 'OS Print Dialog (Bluetooth / RawBT)'}
+                {printerCfg.name || 'No Bluetooth printer paired'}
               </span>
             </div>
-            {isBle && (
-              <span
-                className={`px-2.5 py-1 rounded-full text-[11px] font-bold border inline-flex items-center gap-1 ${
-                  status.connected
-                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                    : 'bg-amber-50 text-amber-800 border-amber-200'
-                }`}
-              >
-                <CheckCircle2 size={12} />
-                {status.connected ? 'Connected' : 'Standby'}
-              </span>
-            )}
+            <span
+              className={`px-2.5 py-1 rounded-full text-[11px] font-bold border inline-flex items-center gap-1 ${
+                status.connected
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  : 'bg-amber-50 text-amber-800 border-amber-200'
+              }`}
+            >
+              <CheckCircle2 size={12} />
+              {status.connected ? 'Connected' : 'Standby'}
+            </span>
           </div>
 
-          {isBle && (
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              <button
-                type="button"
-                disabled={isBusy}
-                onClick={() => handleScanPrinter(slot)}
-                className="clay-btn clay-gold py-2 px-3 min-h-[40px] text-xs font-extrabold text-[#2C1E16] flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
-              >
-                <Bluetooth size={13} />
-                <span>Select Printer</span>
-              </button>
-              <button
-                type="button"
-                disabled={isBusy}
-                onClick={() => handleReconnect(slot)}
-                className="clay-btn clay-light py-2 px-3 min-h-[40px] text-xs font-bold text-[#2C1E16] flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
-              >
-                <RefreshCw size={13} className={isBusy ? 'animate-spin' : ''} />
-                <span>Refresh</span>
-              </button>
-              <button
-                type="button"
-                disabled={isBusy}
-                onClick={() => handleReconnect(slot)}
-                className="clay-btn clay-light py-2 px-3 min-h-[40px] text-xs font-bold text-emerald-800 border border-emerald-200 flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
-              >
-                <PlugZap size={13} />
-                <span>Connect</span>
-              </button>
-              <button
-                type="button"
-                disabled={isBusy || !printerCfg.name}
-                onClick={() => handleRemovePrinter(slot)}
-                className="clay-btn clay-light py-2 px-3 min-h-[40px] text-xs font-bold text-rose-700 border border-rose-200 flex items-center justify-center gap-1 cursor-pointer disabled:opacity-40"
-              >
-                <Trash2 size={13} />
-                <span>Remove</span>
-              </button>
-            </div>
-          )}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => handleScanPrinter(slot)}
+              className="clay-btn clay-gold py-2 px-3 min-h-[40px] text-xs font-extrabold text-[#2C1E16] flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
+            >
+              <Bluetooth size={13} />
+              <span>Select Printer</span>
+            </button>
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => handleReconnect(slot)}
+              className="clay-btn clay-light py-2 px-3 min-h-[40px] text-xs font-bold text-[#2C1E16] flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw size={13} className={isBusy ? 'animate-spin' : ''} />
+              <span>Refresh</span>
+            </button>
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => handleReconnect(slot)}
+              className="clay-btn clay-light py-2 px-3 min-h-[40px] text-xs font-bold text-emerald-800 border border-emerald-200 flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
+            >
+              <PlugZap size={13} />
+              <span>Connect</span>
+            </button>
+            <button
+              type="button"
+              disabled={isBusy || !printerCfg.name}
+              onClick={() => handleRemovePrinter(slot)}
+              className="clay-btn clay-light py-2 px-3 min-h-[40px] text-xs font-bold text-rose-700 border border-rose-200 flex items-center justify-center gap-1 cursor-pointer disabled:opacity-40"
+            >
+              <Trash2 size={13} />
+              <span>Remove</span>
+            </button>
+          </div>
         </div>
       </div>
     );

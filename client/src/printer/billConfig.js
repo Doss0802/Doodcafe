@@ -5,12 +5,12 @@ export const DEFAULT_PRINTER_SETTINGS = {
   showHeader: true,
   showFooter: true,
   invoicePrinter: {
-    mode: 'system', // 'ble' | 'system'
+    mode: 'ble',
     name: '',
     deviceId: '',
   },
   kotPrinter: {
-    mode: 'system', // 'ble' | 'system'
+    mode: 'ble',
     name: '',
     deviceId: '',
   },
@@ -31,10 +31,12 @@ export function getPrinterSettings() {
       invoicePrinter: {
         ...DEFAULT_PRINTER_SETTINGS.invoicePrinter,
         ...(parsed?.invoicePrinter || {}),
+        mode: 'ble',
       },
       kotPrinter: {
         ...DEFAULT_PRINTER_SETTINGS.kotPrinter,
         ...(parsed?.kotPrinter || {}),
+        mode: 'ble',
       },
     };
   } catch {
@@ -56,10 +58,12 @@ export function savePrinterSettings(partial = {}) {
     invoicePrinter: {
       ...current.invoicePrinter,
       ...(partial.invoicePrinter || {}),
+      mode: 'ble',
     },
     kotPrinter: {
       ...current.kotPrinter,
       ...(partial.kotPrinter || {}),
+      mode: 'ble',
     },
   };
   try {
